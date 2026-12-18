@@ -54,9 +54,6 @@ inline constexpr Address kForegroundApp = 0x8D621C;
 // changing (0x57CFA7) the resolution.
 inline constexpr Address kMenuDrawVideoModeListCall = 0x57A05A;
 inline constexpr Address kMenuChangeVideoModeListCall = 0x57CFA7;
-// int CMenuManager::m_nDisplayVideoMode, the mode the menu shows
-// (FrontEndMenuManager 0xBA6748 + 0xD8; sdk).
-inline constexpr Address kMenuDisplayVideoMode = 0xBA6820;
 // int RwEngineGetNumVideoModes() (disasm, sizes the list at 0x745B1E).
 inline constexpr Address kRwEngineGetNumVideoModes = 0x7F2CC0;
 

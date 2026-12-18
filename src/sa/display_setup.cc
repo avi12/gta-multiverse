@@ -2,7 +2,10 @@
 
 #include <windows.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <vector>
 
 #include "core/patch.h"
 #include "sa/addresses.h"
@@ -17,6 +20,8 @@ constexpr std::uint8_t kSingleAdapterSkip = 0x4C;
 constexpr std::uint32_t kNoVideoModeChosen = 0xFFFFFFFF;
 // RenderWare's D3D9 driver lists the windowed mode first.
 constexpr std::uint32_t kWindowedVideoMode = 0;
+// Room for "<width> X <height> WINDOW".
+constexpr std::size_t kVideoModeNameSize = 32;
 
 // The multi-adapter path uses kSelectedVideoMode, normally picked in the
 // dialog; preset it to the windowed mode and never show the dialog.
@@ -45,22 +50,25 @@ core::Address original_video_mode_list = 0;
 using VideoModeListFn = char**(__cdecl*)();
 using NumVideoModesFn = int(__cdecl*)();
 
-// The menu indexes the mode list with the current mode; the windowed mode
-// has no name there, which crashes Display Setup. Show the first named mode
-// instead (only applied if the player picks it).
+// The menu indexes the mode list with the current mode, and RenderWare's
+// windowed mode has no name there, which crashes Display Setup. Hand the
+// menu a copy of the list where the windowed mode is named after the size
+// it renders at; the game's own list (which it frees) stays untouched.
 char** __cdecl MenuVideoModeList() {
+  static std::vector<char*> shown;
+  static char windowed_name[kVideoModeNameSize];
   char** names = reinterpret_cast<VideoModeListFn>(original_video_mode_list)();
-  auto& shown = *reinterpret_cast<int*>(address::kMenuDisplayVideoMode);
-  if (names == nullptr || names[shown] != nullptr) return names;
+  if (names == nullptr) return names;
   const int count =
       reinterpret_cast<NumVideoModesFn>(address::kRwEngineGetNumVideoModes)();
-  for (int mode = 0; mode < count; ++mode) {
-    if (names[mode] != nullptr) {
-      shown = mode;
-      break;
-    }
+  shown.assign(names, names + count);
+  if (count > 0 && shown[kWindowedVideoMode] == nullptr) {
+    std::snprintf(windowed_name, sizeof(windowed_name), "%d X %d WINDOW",
+                  *reinterpret_cast<int*>(address::kRsGlobalWidth),
+                  *reinterpret_cast<int*>(address::kRsGlobalHeight));
+    shown[kWindowedVideoMode] = windowed_name;
   }
-  return names;
+  return shown.data();
 }
 
 bool NameWindowedModeInMenu() {
