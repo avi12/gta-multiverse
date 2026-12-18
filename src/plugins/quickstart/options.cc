@@ -25,8 +25,10 @@ Options LoadOptions(const std::filesystem::path& ini) {
       ReadSwitch(ini, L"SkipDeviceDialog", options.display.skip_device_dialog);
   options.display.keep_running_unfocused = ReadSwitch(
       ini, L"KeepRunningUnfocused", options.display.keep_running_unfocused);
-  options.polite_window =
-      ReadSwitch(ini, L"PoliteWindow", options.polite_window);
+  options.manage_window =
+      ReadSwitch(ini, L"ManageWindow", options.manage_window);
+  options.window.borderless =
+      ReadSwitch(ini, L"Borderless", options.window.borderless);
   options.window.width = static_cast<int>(GetPrivateProfileIntW(
       kSection, L"WindowWidth", options.window.width, ini.c_str()));
   options.window.height = static_cast<int>(GetPrivateProfileIntW(

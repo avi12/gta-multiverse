@@ -14,8 +14,9 @@ namespace multiverse::quickstart {
 struct Options {
   bool redirect_user_files = true;
   sa::DisplayOptions display;
-  // Windowed mode only: fixed client size, never steal focus or the cursor.
-  bool polite_window = true;
+  // Windowed mode only: borderless over the primary monitor (or framed),
+  // never taking the cursor while another window is in front.
+  bool manage_window = true;
   sa::WindowOptions window;
   bool skip_movies = true;
   bool skip_main_menu = true;

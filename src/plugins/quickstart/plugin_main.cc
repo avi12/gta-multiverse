@@ -41,8 +41,8 @@ void Install() {
   });
   const bool display = sa::InstallDisplaySetup(options.display);
   const bool window =
-      InstallIf(options.display.windowed && options.polite_window,
-                [&] { return sa::InstallPoliteWindow(options.window); });
+      InstallIf(options.display.windowed && options.manage_window,
+                [&] { return sa::InstallWindowBehavior(options.window); });
   const bool movies = InstallIf(options.skip_movies, sa::SkipMovies);
   const bool menu = InstallIf(options.skip_main_menu, sa::SkipMainMenu);
   const bool prologue =
