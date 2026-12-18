@@ -54,6 +54,13 @@ inline constexpr Address kForegroundApp = 0x8D621C;
 // changing (0x57CFA7) the resolution.
 inline constexpr Address kMenuDrawVideoModeListCall = 0x57A05A;
 inline constexpr Address kMenuChangeVideoModeListCall = 0x57CFA7;
+// CMenuManager FrontEndMenuManager and the fields the test harness uses to
+// open a menu page (sdk CMenuManager.h offsets): m_bStartUpFrontEndRequested
+// (+0x33), m_bMenuActive (+0x5C); char SwitchToNewScreen(char page).
+inline constexpr Address kFrontEndMenuManager = 0xBA6748;
+inline constexpr Address kMenuStartUpRequested = 0xBA677B;
+inline constexpr Address kMenuActive = 0xBA67A4;
+inline constexpr Address kMenuSwitchToNewScreen = 0x573680;
 // int RwEngineGetNumVideoModes() (disasm, sizes the list at 0x745B1E).
 inline constexpr Address kRwEngineGetNumVideoModes = 0x7F2CC0;
 
@@ -136,6 +143,16 @@ inline constexpr Address kFindPlayerPed = 0x56E210;
 inline constexpr Address kFindPlayerCoors = 0x56E010;
 // CEntity virtual table slot of Teleport(CVector, bool) (sdk CEntity.cpp).
 inline constexpr int kEntityTeleportVtableSlot = 14;
+// void CPlaceable::SetHeading(float radians) (sdk CPlaceable.cpp) and
+// CPed::m_fHeadingCurrent / m_fHeadingGoal (sdk CPed.h offsets).
+inline constexpr Address kPlaceableSetHeading = 0x43E0C0;
+inline constexpr int kPedHeadingCurrentOffset = 0x558;
+inline constexpr int kPedHeadingGoalOffset = 0x55C;
+// float CWorld::FindGroundZFor3DCoord(x, y, z, bool* found, CEntity**)
+// (sdk CWorld.cpp).
+inline constexpr Address kFindGroundZFor3DCoord = 0x5696C0;
+// void CCamera::SetCameraDirectlyBehindForFollowPed_CamOnAString() (sdk).
+inline constexpr Address kCameraBehindPlayer = 0x50BD40;
 // CCamera TheCamera and CCamera::Fade(float seconds, short direction)
 // (sdk CCamera.cpp).
 inline constexpr Address kTheCamera = 0xB6F028;

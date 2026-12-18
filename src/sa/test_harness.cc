@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <vector>
 
 #include "core/log.h"
@@ -22,11 +23,25 @@ constexpr char kMuted = 0;
 constexpr std::uint16_t kBitmapMagic = 0x4D42;  // "BM"
 constexpr std::uint16_t kBitsPerPixel = 32;
 constexpr DWORD kMillisecondsPerSecond = 1000;
+// How far (metres) the player may drift from the vantage point.
+constexpr float kVantageSlack = 5.0f;
+constexpr DWORD kMenuOpenDelayMs = 3000;
+using SwitchScreenFn = char(__thiscall*)(void*, char);
+// Ped origin above the ground it stands on.
+constexpr float kStandingHeight = 1.0f;
+constexpr float kRadiansPerDegree = 3.14159265f / 180.0f;
+constexpr DWORD kHeartbeatSeconds = 10;
 
 TestHarnessOptions harness;
 core::Address original_present = 0;
+core::Address first_present = 0;
+DWORD first_present_tick = 0;
 DWORD next_capture_tick = 0;
 int captures_taken = 0;
+// Heartbeat: frames processed and presented since the last log line.
+int frames_processed = 0;
+int frames_presented = 0;
+DWORD next_heartbeat_tick = 0;
 
 using PresentFn = HRESULT(__stdcall*)(IDirect3DDevice9*, const RECT*,
                                       const RECT*, HWND, const RGNDATA*);
@@ -34,6 +49,7 @@ using SetVolumeFn = void(__thiscall*)(void*, char);
 
 constexpr int kMaxLoggedExceptions = 2;
 constexpr int kStackSlotsScanned = 256;
+constexpr int kFramesWalked = 24;
 constexpr core::Address kGameCodeBegin = 0x401000;
 constexpr core::Address kGameCodeEnd = 0x857000;
 int cpp_exceptions_logged = 0;
@@ -50,6 +66,41 @@ void LogGameReturnAddresses(const CONTEXT& context) {
     if (value >= kGameCodeBegin && value < kGameCodeEnd) {
       core::Log("  stack+%03X: %08X", slot * sizeof(core::Address), value);
     }
+  }
+}
+
+// Writes "<module>+<offset>" for a code address.
+void DescribeCodeAddress(core::Address address, wchar_t* text, size_t size) {
+  HMODULE module = nullptr;
+  wchar_t path[MAX_PATH] = L"?";
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(address), &module)) {
+    GetModuleFileNameW(module, path, MAX_PATH);
+  }
+  const wchar_t* name = wcsrchr(path, L'\\');
+  swprintf_s(text, size, L"%ls+%X", name != nullptr ? name + 1 : path,
+             address - reinterpret_cast<core::Address>(module));
+}
+
+// Logs the call chain by following saved frame pointers (game code and
+// most plugins keep them), so the code that threw can be found.
+void LogFrameChain(const CONTEXT& context) {
+  core::Address frame = context.Ebp;
+  for (int depth = 0; depth < kFramesWalked && frame != 0; ++depth) {
+    core::Address next = 0;
+    core::Address return_address = 0;
+    __try {
+      next = reinterpret_cast<const core::Address*>(frame)[0];
+      return_address = reinterpret_cast<const core::Address*>(frame)[1];
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+      return;
+    }
+    wchar_t where[MAX_PATH + 16];
+    DescribeCodeAddress(return_address, where, std::size(where));
+    core::Log("  frame %2d: %08X %ls", depth, return_address, where);
+    if (next <= frame) return;
+    frame = next;
   }
 }
 
@@ -71,7 +122,10 @@ void LogCppException(const EXCEPTION_RECORD& record) {
     message = object->what();
   } __except (EXCEPTION_EXECUTE_HANDLER) {
   }
-  core::Log("test harness: C++ exception thrown by %ls: %s", name, message);
+  core::Log(
+      "test harness: C++ exception thrown by %ls (first chance, may be "
+      "caught): %s",
+      name, message);
 }
 
 // Logs access violations with the game return addresses on the stack, and
@@ -84,7 +138,7 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* info) {
       return EXCEPTION_CONTINUE_SEARCH;
     }
     LogCppException(*info->ExceptionRecord);
-    LogGameReturnAddresses(*info->ContextRecord);
+    LogFrameChain(*info->ContextRecord);
     return EXCEPTION_CONTINUE_SEARCH;
   }
   if (code != EXCEPTION_ACCESS_VIOLATION ||
@@ -166,25 +220,41 @@ void CaptureBackBuffer(IDirect3DDevice9* device) {
 HRESULT __stdcall PresentAndCapture(IDirect3DDevice9* device,
                                     const RECT* source, const RECT* dest,
                                     HWND window, const RGNDATA* dirty) {
+  // A plugin that hooked Present after us may chain back here; that inner
+  // call goes straight to the first Present we replaced.
+  static int depth = 0;
+  if (depth > 0) {
+    return reinterpret_cast<PresentFn>(first_present)(device, source, dest,
+                                                      window, dirty);
+  }
+  ++depth;
+  ++frames_presented;
   if (captures_taken < harness.capture_count &&
       GetTickCount() >= next_capture_tick) {
     next_capture_tick = GetTickCount() + harness.capture_interval_seconds *
                                              kMillisecondsPerSecond;
     CaptureBackBuffer(device);
   }
-  return reinterpret_cast<PresentFn>(original_present)(device, source, dest,
-                                                       window, dirty);
+  const HRESULT result = reinterpret_cast<PresentFn>(original_present)(
+      device, source, dest, window, dirty);
+  --depth;
+  return result;
 }
 
-void HookPresentOnce() {
-  if (original_present != 0) return;
+// Hooks Present in the device's table, and again whenever a plugin
+// replaces the device or takes over the slot (WidescreenFix does).
+void KeepPresentHooked() {
   auto* device = *reinterpret_cast<IDirect3DDevice9**>(address::kD3D9Device);
   if (device == nullptr) return;
   auto* vtable = *reinterpret_cast<core::Address**>(device);
-  const core::Address slot =
-      reinterpret_cast<core::Address>(&vtable[kPresentVtableSlot]);
-  core::ReplaceImport("IDirect3DDevice9::Present", slot, &PresentAndCapture,
-                      &original_present);
+  core::Address& slot = vtable[kPresentVtableSlot];
+  if (slot == reinterpret_cast<core::Address>(&PresentAndCapture)) return;
+  core::ReplaceImport("IDirect3DDevice9::Present",
+                      reinterpret_cast<core::Address>(&slot),
+                      &PresentAndCapture, &original_present);
+  if (first_present != 0) return;
+  first_present = original_present;
+  first_present_tick = GetTickCount();
   next_capture_tick = GetTickCount() +
                       harness.capture_interval_seconds * kMillisecondsPerSecond;
 }
@@ -214,15 +284,68 @@ void HoldClock() {
   *reinterpret_cast<std::uint8_t*>(address::kClockMinutes) = 0;
 }
 
+// Puts the player on the ground at the vantage point, facing the view,
+// whenever something (the prologue skip, a fall) has moved them away.
+void HoldVantage() {
+  if (!harness.vantage || first_present == 0) return;
+  const Vector3& spot = *harness.vantage;
+  Vector3 goal = spot;
+  if (const auto ground = GroundHeight(spot))
+    goal.z = *ground + kStandingHeight;
+  const Vector3 at = PlayerPosition();
+  const float dx = at.x - goal.x;
+  const float dy = at.y - goal.y;
+  const float dz = at.z - goal.z;
+  if (dx * dx + dy * dy + dz * dz < kVantageSlack * kVantageSlack) return;
+  TeleportPlayer(goal);
+  TurnPlayer(harness.vantage_heading * kRadiansPerDegree);
+}
+
+// Opens the pause menu shortly after rendering starts, then switches it to
+// the requested page, so a capture shows (and exercises) that page.
+void OpenMenuPage() {
+  static int step = 0;
+  if (harness.menu_page < 0 || first_present == 0 || step > 1) return;
+  if (step == 0 && GetTickCount() - first_present_tick >= kMenuOpenDelayMs) {
+    *reinterpret_cast<bool*>(address::kMenuStartUpRequested) = true;
+    step = 1;
+    core::Log("test harness: opening the pause menu");
+  } else if (step == 1 && *reinterpret_cast<bool*>(address::kMenuActive)) {
+    reinterpret_cast<SwitchScreenFn>(address::kMenuSwitchToNewScreen)(
+        reinterpret_cast<void*>(address::kFrontEndMenuManager),
+        static_cast<char>(harness.menu_page));
+    step = 2;
+    core::Log("test harness: menu page %d", harness.menu_page);
+  }
+}
+
+// Shows whether the game still simulates and presents frames, so a hang
+// can be told apart from a capture problem.
+void LogHeartbeat() {
+  ++frames_processed;
+  const DWORD now = GetTickCount();
+  if (now < next_heartbeat_tick) return;
+  if (next_heartbeat_tick != 0) {
+    core::Log("test harness: heartbeat: %d frames processed, %d presented",
+              frames_processed, frames_presented);
+  }
+  frames_processed = 0;
+  frames_presented = 0;
+  next_heartbeat_tick = now + kHeartbeatSeconds * kMillisecondsPerSecond;
+}
+
 void OnFrame() {
   static bool plugins_logged = false;
   if (!plugins_logged) {
     plugins_logged = true;
     LogLoadedPlugins();
   }
+  LogHeartbeat();
   HoldClock();
+  HoldVantage();
+  OpenMenuPage();
   Mute();
-  HookPresentOnce();
+  KeepPresentHooked();
 }
 
 }  // namespace

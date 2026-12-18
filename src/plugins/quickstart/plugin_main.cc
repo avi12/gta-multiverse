@@ -4,6 +4,9 @@
 
 #include <windows.h>
 
+#include <cstdio>
+#include <iterator>
+
 #include "core/log.h"
 #include "core/paths.h"
 #include "plugins/quickstart/options.h"
@@ -24,6 +27,30 @@ constexpr wchar_t kLogFile[] = L"multiverse_quickstart.log";
 constexpr wchar_t kIniFile[] = L"multiverse_quickstart.ini";
 constexpr wchar_t kUserFilesFolder[] = L"multiverse_user_files";
 [[maybe_unused]] constexpr wchar_t kCaptureFolder[] = L"multiverse_captures";
+
+#ifdef MULTIVERSE_TEST_HARNESS
+// [TestHarness] ClockHour=<0-23>, Vantage=<x>,<y>,<z>[,<heading degrees>],
+// MenuPage=<eMenuPage>.
+sa::TestHarnessOptions LoadHarnessOptions(
+    const std::filesystem::path& plugins) {
+  const auto ini = plugins / kIniFile;
+  sa::TestHarnessOptions options{.capture_folder = plugins / kCaptureFolder};
+  options.clock_hour = static_cast<int>(
+      GetPrivateProfileIntW(L"TestHarness", L"ClockHour", -1, ini.c_str()));
+  options.menu_page = static_cast<int>(
+      GetPrivateProfileIntW(L"TestHarness", L"MenuPage", -1, ini.c_str()));
+  wchar_t text[64] = {};
+  GetPrivateProfileStringW(L"TestHarness", L"Vantage", L"", text,
+                           static_cast<DWORD>(std::size(text)), ini.c_str());
+  sa::Vector3 at = {};
+  float heading = 0.0f;
+  if (swscanf_s(text, L"%f,%f,%f,%f", &at.x, &at.y, &at.z, &heading) >= 3) {
+    options.vantage = at;
+    options.vantage_heading = heading;
+  }
+  return options;
+}
+#endif
 
 // Runs `install` when `enabled`; a disabled feature counts as installed.
 template <typename Install>
@@ -48,10 +75,7 @@ void Install() {
   const bool prologue =
       InstallIf(options.skip_prologue, sa::InstallPrologueSkip);
 #ifdef MULTIVERSE_TEST_HARNESS
-  sa::InstallTestHarness(
-      {.capture_folder = plugins / kCaptureFolder,
-       .clock_hour = static_cast<int>(GetPrivateProfileIntW(
-           L"TestHarness", L"ClockHour", -1, (plugins / kIniFile).c_str()))});
+  sa::InstallTestHarness(LoadHarnessOptions(plugins));
 #endif
   core::Log(
       "installed: user_files=%d display=%d window=%d movies=%d menu=%d "
