@@ -82,18 +82,22 @@ inline constexpr Address kGetUserFilesFolder = 0x744FB0;
 inline constexpr Address kUserFilesFolder = 0xC92368;
 // Every `call GetUserFilesFolder` (disasm). Other plugins (SilentPatch)
 // retarget these, bypassing a hook on the function itself. The first one
-// (0x747470, psInitialise) runs before plugins load.
+// (0x747470, psInitialise) runs before plugins load with the dinput8 loader.
 inline constexpr Address kGetUserFilesFolderCalls[] = {0x538860, 0x619075,
                                                        0x747470};
 
 // --- Plugin start-up ------------------------------------------------------
 
-// The ASI loader loads plugins late, after the game window exists (so a
-// plugin's DllMain is too late for window creation), and loads them all in
-// one go. The first `call` in psSelectDevice (0x746190), to
-// RwEngineGetNumSubSystems (disasm), runs right after: the earliest point
-// where every plugin's patches are in place.
-inline constexpr Address kAfterPluginsLoadedCall = 0x7461AA;
+// When the ASI loader is the vorbisFile.dll proxy (a static import), every
+// plugin loads before the entry point and the CRT start-up's `call WinMain`
+// (0x748710; disasm) is the first point after all of them. As dinput8.dll
+// it loads only when the game opens DirectInput, after the window exists
+// and after WinMain's start-up code, so that call never comes.
+inline constexpr Address kWinMainCall = 0x8246EC;
+// The first `call` in psSelectDevice (0x746190), to RwEngineGetNumSubSystems
+// (disasm): the window exists and the video mode is not chosen yet. Reached
+// with either loader.
+inline constexpr Address kSelectDeviceStartCall = 0x7461AA;
 
 // --- Script engine ------------------------------------------------------
 

@@ -35,7 +35,8 @@ BOOL CALLBACK FindGameWindow(HWND window, LPARAM found) {
   return FALSE;
 }
 
-// The window exists before plugins load, so restyle it in place: a normal
+// The window exists before this runs (and, with the dinput8 loader, before
+// plugins load), so restyle it in place: a normal
 // fixed-size window (or an off-screen tool window for tests), never
 // activated.
 void ShapeGameWindow() {
@@ -112,7 +113,7 @@ bool InstallPoliteWindow(const WindowOptions& options) {
   ok &= core::ReplaceImport("ClipCursor", address::kImportClipCursor,
                             &KeepCursorFree, &unused);
   // Restyle once the window exists; the import hooks then keep it so.
-  ok &= RunAfterPluginsLoaded(&ShapeGameWindow);
+  ok &= RunOnceWindowExists(&ShapeGameWindow);
   return ok;
 }
 

@@ -1,5 +1,7 @@
 #include "sa/startup.h"
 
+#include <windows.h>
+
 #include <vector>
 
 #include "core/log.h"
@@ -9,32 +11,66 @@
 namespace multiverse::sa {
 namespace {
 
+using WinMainFn = int(WINAPI*)(HINSTANCE, HINSTANCE, LPSTR, int);
 using GetNumSubSystemsFn = int(__cdecl*)();
-core::Address original_call = 0;
 
-std::vector<StartupCallback>& Callbacks() {
+core::Address original_win_main = 0;
+core::Address original_select_device_call = 0;
+
+std::vector<StartupCallback>& PluginsLoadedCallbacks() {
   static std::vector<StartupCallback> callbacks;
   return callbacks;
 }
 
-int __cdecl AfterPluginsLoaded() {
-  core::Log("plugins loaded: running %zu start-up callbacks",
-            Callbacks().size());
-  for (StartupCallback callback : Callbacks()) callback();
-  Callbacks().clear();
-  return reinterpret_cast<GetNumSubSystemsFn>(original_call)();
+std::vector<StartupCallback>& WindowCallbacks() {
+  static std::vector<StartupCallback> callbacks;
+  return callbacks;
+}
+
+void RunAll(const char* when, std::vector<StartupCallback>& callbacks) {
+  if (callbacks.empty()) return;
+  core::Log("%s: running %zu start-up callbacks", when, callbacks.size());
+  for (StartupCallback callback : callbacks) callback();
+  callbacks.clear();
+}
+
+int WINAPI WinMainAfterPlugins(HINSTANCE instance, HINSTANCE previous,
+                               LPSTR command_line, int show) {
+  RunAll("plugins loaded (at WinMain)", PluginsLoadedCallbacks());
+  return reinterpret_cast<WinMainFn>(original_win_main)(instance, previous,
+                                                        command_line, show);
+}
+
+int __cdecl SelectDeviceStart() {
+  RunAll("plugins loaded (at device selection)", PluginsLoadedCallbacks());
+  RunAll("window exists", WindowCallbacks());
+  return reinterpret_cast<GetNumSubSystemsFn>(original_select_device_call)();
+}
+
+bool HookSelectDeviceStart() {
+  return original_select_device_call != 0 ||
+         core::RedirectCall("device selection start",
+                            address::kSelectDeviceStartCall, &SelectDeviceStart,
+                            &original_select_device_call);
 }
 
 }  // namespace
 
 bool RunAfterPluginsLoaded(StartupCallback callback) {
-  if (original_call == 0 &&
-      !core::RedirectCall("after plugins loaded",
-                          address::kAfterPluginsLoadedCall, &AfterPluginsLoaded,
-                          &original_call)) {
-    return false;
+  // The WinMain hook only fires with early-loading loaders; the device
+  // selection hook catches the rest.
+  if (original_win_main == 0) {
+    core::RedirectCall("WinMain", address::kWinMainCall, &WinMainAfterPlugins,
+                       &original_win_main);
   }
-  Callbacks().push_back(callback);
+  if (!HookSelectDeviceStart()) return false;
+  PluginsLoadedCallbacks().push_back(callback);
+  return true;
+}
+
+bool RunOnceWindowExists(StartupCallback callback) {
+  if (!HookSelectDeviceStart()) return false;
+  WindowCallbacks().push_back(callback);
   return true;
 }
 

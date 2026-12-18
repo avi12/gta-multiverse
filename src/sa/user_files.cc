@@ -32,7 +32,7 @@ char* __cdecl GetUserFilesFolder() {
 
 // Points every caller back at GetUserFilesFolder above, overriding plugins
 // that loaded after this one and retargeted them, and refreshes the path the
-// game computed before plugins loaded.
+// game computed before plugins loaded (dinput8 loader).
 void ReclaimCallers() {
   GetUserFilesFolder();
   for (const core::Address call : address::kGetUserFilesFolderCalls) {
