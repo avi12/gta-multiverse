@@ -1,0 +1,25 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "x86-release",
+      "displayName": "x86 Release (Ninja, MSVC)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "cl"
+      }
+    },
+    {
+      "name": "x86-test",
+      "displayName": "x86 test harness build (mutes, captures frames)",
+      "inherits": "x86-release",
+      "cacheVariables": { "MULTIVERSE_TEST_HARNESS": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "x86-release", "configurePreset": "x86-release" },
+    { "name": "x86-test", "configurePreset": "x86-test" }
+  ]
+}

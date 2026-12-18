@@ -1,0 +1,66 @@
+cmake_minimum_required(VERSION 3.25)
+project(gta_multiverse LANGUAGES CXX)
+
+# GTA San Andreas 1.0 US is a 32-bit process; its plugins must be too.
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(FATAL_ERROR "Configure for x86 (run tools/build.cmd or use the "
+                      "x86 developer prompt).")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+add_compile_options(/W4 /WX /permissive- /utf-8 /EHsc)
+add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+
+# Only the header-only injector from plugin-sdk is used so far.
+add_library(plugin_sdk_injector INTERFACE)
+target_include_directories(plugin_sdk_injector SYSTEM INTERFACE
+                           ${PROJECT_SOURCE_DIR}/third_party/plugin-sdk)
+
+# Engine-agnostic helpers shared by every game module.
+add_library(multiverse_core STATIC
+  src/core/log.cc
+  src/core/paths.cc
+  src/core/patch.cc
+)
+target_include_directories(multiverse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector)
+
+# San Andreas 1.0 US engine integration.
+add_library(multiverse_sa STATIC
+  src/sa/boot_flow.cc
+  src/sa/display_setup.cc
+  src/sa/frame_events.cc
+  src/sa/player.cc
+  src/sa/prologue_skip.cc
+  src/sa/script_space.cc
+  src/sa/startup.cc
+  src/sa/user_files.cc
+  src/sa/window_behavior.cc
+)
+target_link_libraries(multiverse_sa PUBLIC multiverse_core)
+
+# Test-only: mute the game and save frames to BMP so automated launches can
+# run unseen. Off for release builds.
+option(MULTIVERSE_TEST_HARNESS "Build the test harness into plugins" OFF)
+if(MULTIVERSE_TEST_HARNESS)
+  target_sources(multiverse_sa PRIVATE src/sa/test_harness.cc)
+  target_compile_definitions(multiverse_sa PUBLIC MULTIVERSE_TEST_HARNESS)
+  target_link_libraries(multiverse_sa PRIVATE psapi)
+endif()
+
+# The milestone-1 plugin: boot straight into free roam.
+add_library(multiverse_quickstart SHARED
+  src/plugins/quickstart/options.cc
+  src/plugins/quickstart/plugin_main.cc
+)
+target_link_libraries(multiverse_quickstart PRIVATE multiverse_sa)
+set_target_properties(multiverse_quickstart PROPERTIES SUFFIX ".asi")
+
+# `cmake --install build --prefix "<San Andreas folder>"` drops the plugin
+# into the game's scripts folder, where the ASI loader picks it up.
+install(TARGETS multiverse_quickstart RUNTIME DESTINATION scripts
+        LIBRARY DESTINATION scripts)
