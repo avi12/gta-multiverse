@@ -32,6 +32,13 @@ Vector3 PlayerPosition() {
   return position;
 }
 
+float PlayerHeading() {
+  const auto* player = static_cast<const char*>(LocalPlayer());
+  if (player == nullptr) return 0.0f;
+  return *reinterpret_cast<const float*>(player +
+                                         address::kPedHeadingCurrentOffset);
+}
+
 bool TeleportPlayer(const Vector3& position) {
   void* player = LocalPlayer();
   if (player == nullptr) return false;

@@ -17,6 +17,9 @@ static_assert(sizeof(Vector3) == 12);
 // Position of the local player (CJ).
 Vector3 PlayerPosition();
 
+// The way the player faces, in radians (0 north, counter-clockwise).
+float PlayerHeading();
+
 // Moves the local player to `position`. Returns false if there is no player.
 bool TeleportPlayer(const Vector3& position);
 

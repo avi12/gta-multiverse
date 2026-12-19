@@ -130,6 +130,9 @@ inline constexpr Address kStartMissionNewScriptCall = 0x489A7A;
 // `call CGame::Process` in Idle, once per frame (disasm; callee 0x53BEE0
 // from sdk).
 inline constexpr Address kGameProcessCall = 0x53E981;
+// `call RenderScene` (0x53DF40, sdk) in Idle: the world, without effects or
+// the HUD (disasm).
+inline constexpr Address kRenderSceneCall = 0x53EABF;
 // IDirect3DDevice9* RwD3D9Device (sdk common.cpp).
 inline constexpr Address kD3D9Device = 0xC97C28;
 // CAudioEngine AudioEngine, SetEffectsMasterVolume(char) and
