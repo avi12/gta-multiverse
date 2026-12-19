@@ -18,6 +18,8 @@ set(BRIDGE_SOURCES ${SOURCE_ROOT}/bridge/channel.cc
 
 add_executable(multiverse_capture
   ${SOURCE_ROOT}/capture/capture_main.cc
+  ${SOURCE_ROOT}/capture/hdr/display.cc
+  ${SOURCE_ROOT}/capture/hdr/tone_map.cc
   ${SOURCE_ROOT}/capture/publisher.cc
   ${SOURCE_ROOT}/capture/scaler.cc
   ${SOURCE_ROOT}/capture/target.cc
@@ -25,13 +27,17 @@ add_executable(multiverse_capture
   ${BRIDGE_SOURCES}
 )
 target_include_directories(multiverse_capture PRIVATE ${SOURCE_ROOT})
-target_link_libraries(multiverse_capture PRIVATE d3d11 dxgi dwmapi windowsapp)
+target_link_libraries(multiverse_capture PRIVATE d3d11 d3dcompiler dxgi dwmapi
+                      windowsapp)
 
 add_executable(capture_test
   capture_test.cc
   target_window.cc
+  tone_map_test.cc
+  ${SOURCE_ROOT}/capture/hdr/tone_map.cc
   ${BRIDGE_SOURCES}
 )
 target_include_directories(capture_test PRIVATE
                            ${SOURCE_ROOT} ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(capture_test PRIVATE d3d11 winmm)
+target_link_libraries(capture_test PRIVATE d3d11 d3dcompiler winmm
+                      windowsapp)

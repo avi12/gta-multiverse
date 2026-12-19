@@ -14,6 +14,9 @@ bridge peer's picture (`src/bridge`).
   capture (0 ms by default, not yet measured against the game); 0 without a
   host. It writes no pose of its own.
 - The last picture goes out again after 1 s of an unchanged window.
+- On an HDR display it captures FP16 and tone maps to SDR (`hdr/`); toggling
+  HDR or moving the window to another display needs a new capture (a resize or
+  restart does not re-read it).
 - A minimised window delivers no frames.
 - Verify: `tools\capture\build.cmd test` (off-screen Direct3D window of its
   own, no sound; exits non-zero on failure; prints fps and latency).

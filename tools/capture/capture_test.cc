@@ -16,6 +16,7 @@
 #include "bridge/protocol.h"
 #include "bridge/shared_region.h"
 #include "capture/target_window.h"
+#include "capture/tone_map_test.h"
 
 namespace capture_test {
 namespace {
@@ -293,7 +294,8 @@ int wmain(int argument_count, wchar_t* const* arguments) {
     return capture_test::RunTargetWindow();
   }
 
-  const bool is_passed = capture_test::Run(argument);
+  const bool is_passed =
+      capture_test::ToneMapsToSdr() && capture_test::Run(argument);
   std::printf("%s\n", is_passed ? "PASSED" : "FAILED");
   return is_passed ? 0 : 1;
 }

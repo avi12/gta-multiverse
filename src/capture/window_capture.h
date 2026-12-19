@@ -7,7 +7,10 @@
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 
+#include <optional>
+
 #include "bridge/shared_region.h"
+#include "capture/hdr/tone_map.h"
 
 namespace capture {
 
@@ -34,8 +37,13 @@ class WindowCapture {
     return arrived_.get();
   }
 
-  // The newest waiting frame; its `frame` is null when there is none.
+  // The newest waiting frame, as SDR; its `frame` is null when there is none.
   Frame Take();
+
+  // SDR white of the HDR display being tone mapped from; nothing on SDR.
+  [[nodiscard]] std::optional<float> HdrWhite() const {
+    return white_;
+  }
 
  private:
   HWND window_;
@@ -43,6 +51,8 @@ class WindowCapture {
   winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice device_{
       nullptr};
   winrt::Windows::Graphics::SizeInt32 size_{};
+  std::optional<float> white_;
+  std::optional<ToneMapper> tone_mapper_;
   winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool pool_{nullptr};
   winrt::Windows::Graphics::Capture::GraphicsCaptureSession session_{nullptr};
 };

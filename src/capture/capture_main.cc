@@ -140,6 +140,9 @@ void Follow(HANDLE process, Target target, const Query& query,
   Scaler scaler(device.get());
   std::optional<WindowCapture> session;
   session.emplace(device.get(), target.window);
+  const std::optional<float> white = session->HdrWhite();
+  Log(white ? "HDR display, tone mapping with white " + std::to_string(*white)
+            : std::string("SDR display"));
   while (true) {
     const HANDLE events[] = {process, session->Arrived()};
     const DWORD woken = WaitForMultipleObjects(2, events, FALSE, kPollMs);

@@ -11,6 +11,10 @@
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 
+#include <optional>
+
+#include "capture/hdr/display.h"
+
 namespace capture {
 namespace {
 
@@ -18,7 +22,11 @@ namespace wgc = winrt::Windows::Graphics::Capture;
 namespace directx = winrt::Windows::Graphics::DirectX;
 
 constexpr int kPoolFrames = 2;
-constexpr auto kFormat = directx::DirectXPixelFormat::B8G8R8A8UIntNormalized;
+// The format of the frames: FP16 keeps what an HDR display shows above white.
+directx::DirectXPixelFormat FormatFor(std::optional<float> white) {
+  return white ? directx::DirectXPixelFormat::R16G16B16A16Float
+               : directx::DirectXPixelFormat::B8G8R8A8UIntNormalized;
+}
 
 wgc::GraphicsCaptureItem ItemOf(HWND window) {
   const auto interop =
@@ -69,8 +77,12 @@ WindowCapture::WindowCapture(ID3D11Device* device, HWND window)
       device_(Wrap(device)) {
   const wgc::GraphicsCaptureItem item = ItemOf(window);
   size_ = item.Size();
+  white_ = HdrWhiteOf(window);
+  if (white_) {
+    tone_mapper_.emplace(device, *white_);
+  }
   pool_ = wgc::Direct3D11CaptureFramePool::CreateFreeThreaded(
-      device_, kFormat, kPoolFrames, size_);
+      device_, FormatFor(white_), kPoolFrames, size_);
   // The handler outlives no frame pool: the destructor closes the pool first.
   pool_.FrameArrived([event = arrived_.get()](const auto&, const auto&) {
     SetEvent(event);
@@ -108,7 +120,7 @@ Frame WindowCapture::Take() {
   if (is_resized) {
     size_ = content;
     taken.frame = nullptr;
-    pool_.Recreate(device_, kFormat, kPoolFrames, size_);
+    pool_.Recreate(device_, FormatFor(white_), kPoolFrames, size_);
     return taken;
   }
 
@@ -116,6 +128,9 @@ Frame WindowCapture::Take() {
                           .as< ::Windows::Graphics::DirectX::Direct3D11::
                                    IDirect3DDxgiInterfaceAccess>();
   winrt::check_hresult(access->GetInterface(IID_PPV_ARGS(taken.texture.put())));
+  if (tone_mapper_) {
+    taken.texture = tone_mapper_->Map(taken.texture.get());
+  }
   taken.client = ClientWithin(window_, size_);
   return taken;
 }
