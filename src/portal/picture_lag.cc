@@ -12,9 +12,7 @@ namespace {
 constexpr float kSameCamera = 0.002f;
 
 bool IsNear(const core::Vector3& one, const core::Vector3& other) {
-  const float apart =
-      std::hypot(one.x - other.x, one.y - other.y, one.z - other.z);
-  return apart < kSameCamera;
+  return core::Length(core::Subtract(one, other)) < kSameCamera;
 }
 
 bool IsSame(const core::View& one, const core::View& other) {

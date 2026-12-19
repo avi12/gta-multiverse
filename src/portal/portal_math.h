@@ -64,6 +64,10 @@ View Ahead(const View& before, const View& now, float frames);
 // The guest camera that shows what `view` would see through the doorway.
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view);
 
+// Where a guest camera stands, as a view with the given lens.
+View ViewOf(const multiverse::CameraOverride& camera,
+            float tan_half_vertical_fov);
+
 }  // namespace multiverse::portal
 
 #endif  // GTA_MULTIVERSE_SRC_PORTAL_PORTAL_MATH_H_

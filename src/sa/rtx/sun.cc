@@ -66,8 +66,9 @@ void Sun::Draw(const Settings& settings) {
 
 void Sun::Update(const Settings& settings) {
   const int stored = Read<int>(sa::address::kTimeCycleStoredValue) & 0xF;
-  const auto to_sun = Read<core::Vector3>(
-      sa::address::kVectorToSun + static_cast<std::size_t>(stored) * 12);
+  const auto to_sun = Read<core::Vector3>(sa::address::kVectorToSun +
+                                          static_cast<std::size_t>(stored) *
+                                              sizeof(core::Vector3));
   const float day = Smooth(kSunsetHeight, kFullDayHeight, to_sun.z);
   darkness_ = 1.0f - day;
   const float clouds =
@@ -89,8 +90,7 @@ void Sun::Update(const Settings& settings) {
                                                  kHighSunTint[i_channel], day)
                                  : settings.moon * kMoonTint[i_channel];
   }
-  const float length = std::sqrt(towards.x * towards.x + towards.y * towards.y +
-                                 towards.z * towards.z);
+  const float length = core::Length(towards);
   const bool is_degenerate = length <= 0.0f;
   if (is_degenerate) {
     return;

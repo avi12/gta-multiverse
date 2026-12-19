@@ -31,15 +31,6 @@ constexpr float kHalf = 0.5f;
 const D3DMATRIX kIdentity = {
     {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
 
-Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-  return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
-          lhs.x * rhs.y - lhs.y * rhs.x};
-}
-
-float Dot(const Vector3& lhs, const Vector3& rhs) {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
 // Marks the visible part of the doorway in the stencil buffer. It also writes
 // depth, so effects drawn later stay hidden behind the doorway.
 void MarkDoorway(IDirect3DDevice9* device, const Portal& portal) {
@@ -109,9 +100,7 @@ void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
   const std::array<Vector3, 4> corners = Corners(portal);
   std::array<ProjectedVertex, 4> strip = {};
   for (std::size_t i = 0; i < corners.size(); ++i) {
-    const Vector3 offset = {corners[i].x - view.position.x,
-                            corners[i].y - view.position.y,
-                            corners[i].z - view.position.z};
+    const Vector3 offset = Subtract(corners[i], view.position);
     const float depth = Dot(offset, view.forward);
     // Direct3D 9 puts pixel centres half a pixel off the texel centres.
     strip[i] = {

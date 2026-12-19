@@ -82,24 +82,11 @@ constexpr Shot kShots[] = {
     {"above", {3, -6, 6}, {0, 0, 1}, {0, 0, 1}},
 };
 
-Vector3 Normalize(const Vector3& vector) {
-  const float length = std::sqrt(vector.x * vector.x + vector.y * vector.y +
-                                 vector.z * vector.z);
-  return {vector.x / length, vector.y / length, vector.z / length};
-}
-
-Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-  return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
-          lhs.x * rhs.y - lhs.y * rhs.x};
-}
-
 portal::View ViewOf(const Shot& shot, const Vector3& look_at) {
   portal::View view = {};
   view.position = shot.eye;
-  view.forward = Normalize(
-      {look_at.x - shot.eye.x, look_at.y - shot.eye.y, look_at.z - shot.eye.z});
-  view.up = Cross(Cross(view.forward, {0, 0, 1}), view.forward);
-  view.up = Normalize(view.up);
+  view.forward = Normalized(Subtract(look_at, shot.eye));
+  view.up = Normalized(Cross(Cross(view.forward, {0, 0, 1}), view.forward));
   view.tan_half_vertical_fov = kTanHalfFov;
   return view;
 }

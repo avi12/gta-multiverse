@@ -59,12 +59,9 @@ core::Vector3 WorldPosition(core::Address corona) {
   const auto forward = Read<core::Vector3>(matrix + kMatrixRowStride);
   const auto upward = Read<core::Vector3>(matrix + 2 * kMatrixRowStride);
   const auto origin = Read<core::Vector3>(matrix + 3 * kMatrixRowStride);
-  return {.x = origin.x + right.x * local.x + forward.x * local.y +
-               upward.x * local.z,
-          .y = origin.y + right.y * local.x + forward.y * local.y +
-               upward.y * local.z,
-          .z = origin.z + right.z * local.x + forward.z * local.y +
-               upward.z * local.z};
+  return core::Add(core::Add(core::Add(origin, core::Scale(right, local.x)),
+                             core::Scale(forward, local.y)),
+                   core::Scale(upward, local.z));
 }
 
 }  // namespace

@@ -130,11 +130,13 @@ portal::Vector3 Beyond(const portal::Anchor& anchor, float metres) {
 }
 
 multiverse::PlayerState Pose(const portal::Vector3& position, float heading) {
-  return {.position = {position.x, position.y, position.z}, .heading = heading};
+  multiverse::PlayerState player = {.heading = heading};
+  core::Store(position, player.position);
+  return player;
 }
 
 portal::Vector3 PositionOf(const multiverse::PlayerState& player) {
-  return {player.position[0], player.position[1], player.position[2]};
+  return core::Load(player.position);
 }
 
 }  // namespace multiverse::portals

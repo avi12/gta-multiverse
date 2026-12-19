@@ -40,9 +40,7 @@ void ArriveInHost(const multiverse::PlayerState& player) {
   if (!sa::TeleportPlayer(PositionOf(player))) {
     return;
   }
-  sa::TurnPlayer(
-      portal::HeadingOf({player.camera_forward[0], player.camera_forward[1],
-                         player.camera_forward[2]}));
+  sa::TurnPlayer(portal::HeadingOf(core::Load(player.camera_forward)));
   sa::SetPlayerHeading(player.heading);
   sa::SetPlayerGait(player.gait);
 }

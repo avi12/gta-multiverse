@@ -201,16 +201,16 @@ void GuestWorld::Step(float dt_seconds,
       continue;
     }
     const Anchor& anchor = doors[i_door];
-    ways[step.door_count++] = {
-        {anchor.floor.x, anchor.floor.y, anchor.floor.z},
-        anchor.heading,
-        kDoorwayWidth,
-        kDoorwayHeight,
-        pictures_[i_door],
-        {view->position.x, view->position.y, view->position.z},
-        {view->forward.x, view->forward.y, view->forward.z},
-        {view->up.x, view->up.y, view->up.z},
-        view->tan_half_vertical_fov};
+    multiverse::ExitDoor& way = ways[step.door_count++];
+    core::Store(anchor.floor, way.floor);
+    way.heading = anchor.heading;
+    way.width = kDoorwayWidth;
+    way.height = kDoorwayHeight;
+    way.picture = pictures_[i_door];
+    core::Store(view->position, way.picture_position);
+    core::Store(view->forward, way.picture_forward);
+    core::Store(view->up, way.picture_up);
+    way.picture_tan_half_vertical_fov = view->tan_half_vertical_fov;
   }
   step.doors = ways.data();
   const ScopedHostState host(device_, host_state_);
@@ -277,7 +277,8 @@ std::optional<float> GuestWorld::GroundHeight(const Vector3& point) {
     return std::nullopt;
   }
   const ScopedHostState host(device_, host_state_);
-  const std::array<float, 3> from = {point.x, point.y, point.z};
+  std::array<float, 3> from = {};
+  core::Store(point, from.data());
   float height = 0.0f;
   const bool is_found = Guarded([&] {
     return exports_.ground_height(from.data(), &height);

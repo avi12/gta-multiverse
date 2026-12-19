@@ -110,15 +110,9 @@ multiverse::PlayerState HostPlayer(const core::View& view) {
   multiverse::PlayerState player =
       Pose(sa::PlayerPosition(), sa::PlayerHeading());
   player.gait = sa::PlayerGait();
-  player.camera_position[0] = view.position.x;
-  player.camera_position[1] = view.position.y;
-  player.camera_position[2] = view.position.z;
-  player.camera_forward[0] = view.forward.x;
-  player.camera_forward[1] = view.forward.y;
-  player.camera_forward[2] = view.forward.z;
-  player.camera_up[0] = view.up.x;
-  player.camera_up[1] = view.up.y;
-  player.camera_up[2] = view.up.z;
+  core::Store(view.position, player.camera_position);
+  core::Store(view.forward, player.camera_forward);
+  core::Store(view.up, player.camera_up);
   player.camera_tan_half_vertical_fov = view.tan_half_vertical_fov;
   return player;
 }
@@ -176,21 +170,14 @@ void PlayInHost(Session& session, float seconds) {
 
 // The camera a guest draws with, whichever of its cameras that is.
 core::View ViewOf(const multiverse::PlayerState& player) {
-  return {{player.camera_position[0], player.camera_position[1],
-           player.camera_position[2]},
-          {player.camera_forward[0], player.camera_forward[1],
-           player.camera_forward[2]},
-          {player.camera_up[0], player.camera_up[1], player.camera_up[2]},
-          player.camera_tan_half_vertical_fov};
+  return {core::Load(player.camera_position), core::Load(player.camera_forward),
+          core::Load(player.camera_up), player.camera_tan_half_vertical_fov};
 }
 
 // Where `camera`, at the host end of `link`, stands as seen from its far end.
 core::View SeenFrom(const portal::Portal& link, const core::View& camera) {
-  const multiverse::CameraOverride mapped = portal::GuestCamera(link, camera);
-  return {{mapped.position[0], mapped.position[1], mapped.position[2]},
-          {mapped.forward[0], mapped.forward[1], mapped.forward[2]},
-          {mapped.up[0], mapped.up[1], mapped.up[2]},
-          camera.tan_half_vertical_fov};
+  return portal::ViewOf(portal::GuestCamera(link, camera),
+                        camera.tan_half_vertical_fov);
 }
 
 // Fills the picture of each doorway the player of `current` can see.
@@ -218,17 +205,10 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
     const multiverse::CameraOverride ahead = portal::GuestCamera(
         link, portal::Ahead(before, view,
                             static_cast<float>(session.picture_lag.Frames())));
-    const Vector3 eye = {ahead.position[0], ahead.position[1],
-                         ahead.position[2]};
-    session.picture_lag.Requested(
-        {eye,
-         {ahead.forward[0], ahead.forward[1], ahead.forward[2]},
-         {ahead.up[0], ahead.up[1], ahead.up[2]},
-         view.tan_half_vertical_fov});
+    const core::View aimed = portal::ViewOf(ahead, view.tan_half_vertical_fov);
+    session.picture_lag.Requested(aimed);
     // What stands before the doorway would otherwise show inside it.
-    sa::HoldCamera(eye,
-                   {eye.x + ahead.forward[0], eye.y + ahead.forward[1],
-                    eye.z + ahead.forward[2]},
+    sa::HoldCamera(aimed.position, core::Add(aimed.position, aimed.forward),
                    camera.near_clip);
     session.hubs[kHostPlace].is_shown = true;
   }

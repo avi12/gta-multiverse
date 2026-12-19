@@ -11,36 +11,16 @@ constexpr float kCutMetres = 5.0f;
 constexpr float kCutCosine = 0.8f;
 
 constexpr float kDegreesPerRadian = 57.29577951f;
-// The guests describe their field of view as the horizontal one of a 4:3
-// screen and widen it themselves.
 constexpr float kMinimumNearClip = 0.3f;
 constexpr float kHalf = 0.5f;
 // Turns the tangent of half a field of view into the whole angle.
 constexpr float kDegreesPerHalfAngleRadian = 2.0f * kDegreesPerRadian;
-
-Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
-  return {lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z};
-}
-
-float Dot(const Vector3& lhs, const Vector3& rhs) {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
 
 Vector3 Turn(const Vector3& vector, float radians) {
   const float cos = std::cos(radians);
   const float sin = std::sin(radians);
   return {vector.x * cos - vector.y * sin, vector.x * sin + vector.y * cos,
           vector.z};
-}
-
-void Store(const Vector3& vector, float* out) {
-  out[0] = vector.x;
-  out[1] = vector.y;
-  out[2] = vector.z;
-}
-
-Vector3 Load(const float* values) {
-  return {values[0], values[1], values[2]};
 }
 
 Vector3 Carry(const Anchor& from, const Anchor& to, const Vector3& point) {
@@ -53,15 +33,23 @@ multiverse::PlayerState Carry(const Anchor& from, const Anchor& to,
                               const multiverse::PlayerState& player) {
   const float turn = to.heading - from.heading;
   multiverse::PlayerState carried = player;
-  Store(Carry(from, to, Load(player.position)), carried.position);
-  Store(Carry(from, to, Load(player.camera_position)), carried.camera_position);
-  Store(Turn(Load(player.camera_forward), turn), carried.camera_forward);
-  Store(Turn(Load(player.camera_up), turn), carried.camera_up);
+  core::Store(Carry(from, to, core::Load(player.position)), carried.position);
+  core::Store(Carry(from, to, core::Load(player.camera_position)),
+              carried.camera_position);
+  core::Store(Turn(core::Load(player.camera_forward), turn),
+              carried.camera_forward);
+  core::Store(Turn(core::Load(player.camera_up), turn), carried.camera_up);
   carried.heading = player.heading + turn;
   return carried;
 }
 
 }  // namespace
+
+View ViewOf(const multiverse::CameraOverride& camera,
+            float tan_half_vertical_fov) {
+  return {core::Load(camera.position), core::Load(camera.forward),
+          core::Load(camera.up), tan_half_vertical_fov};
+}
 
 float HeadingOf(const Vector3& direction) {
   return std::atan2(-direction.x, direction.y);
@@ -127,30 +115,19 @@ View Ahead(const View& before, const View& now, float frames) {
     return now;
   }
   const auto carried = [frames](const Vector3& from, const Vector3& to) {
-    return Vector3{to.x + (to.x - from.x) * frames,
-                   to.y + (to.y - from.y) * frames,
-                   to.z + (to.z - from.z) * frames};
-  };
-  const auto unit = [](const Vector3& vector) {
-    const float length = std::sqrt(Dot(vector, vector));
-    return Vector3{vector.x / length, vector.y / length, vector.z / length};
+    return Add(to, Scale(Subtract(to, from), frames));
   };
   return {carried(before.position, now.position),
-          unit(carried(before.forward, now.forward)),
-          unit(carried(before.up, now.up)), now.tan_half_vertical_fov};
+          Normalized(carried(before.forward, now.forward)),
+          Normalized(carried(before.up, now.up)), now.tan_half_vertical_fov};
 }
 
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view) {
   const float turn = portal.guest.heading - portal.host.heading;
-  const Vector3 offset = Turn(Subtract(view.position, portal.host.floor), turn);
-  const Vector3 position = {portal.guest.floor.x + offset.x,
-                            portal.guest.floor.y + offset.y,
-                            portal.guest.floor.z + offset.z};
-
   multiverse::CameraOverride camera = {};
-  Store(position, camera.position);
-  Store(Turn(view.forward, turn), camera.forward);
-  Store(Turn(view.up, turn), camera.up);
+  core::Store(Carry(portal.host, portal.guest, view.position), camera.position);
+  core::Store(Turn(view.forward, turn), camera.forward);
+  core::Store(Turn(view.up, turn), camera.up);
   camera.fov_degrees =
       kDegreesPerHalfAngleRadian *
       std::atan(view.tan_half_vertical_fov * multiverse::kGuestReferenceAspect);
