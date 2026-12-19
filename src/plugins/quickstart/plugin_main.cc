@@ -13,6 +13,7 @@
 #include "sa/boot_flow.h"
 #include "sa/display_setup.h"
 #include "sa/frame_limiter.h"
+#include "sa/latched_keys.h"
 #include "sa/prologue_skip.h"
 #include "sa/user_files.h"
 #include "sa/window_behavior.h"
@@ -53,6 +54,10 @@ sa::TestHarnessOptions LoadHarnessOptions(
 }
 #endif
 
+// VC3inSA opens its game picker on F9 and then polls these keys' "pressed
+// since last asked" bit (vc3insa.asi 0x10009560, disasm).
+constexpr int kVc3InSaPickerKey = VK_F9;
+
 // Runs `install` when `enabled`; a disabled feature counts as installed.
 template <typename Install>
 bool InstallIf(bool enabled, Install install) {
@@ -78,13 +83,19 @@ void Install() {
   const bool frame_limit = InstallIf(options.frame_limit != 0, [&] {
     return sa::InstallFrameLimiter(options.frame_limit);
   });
+  const bool picker_keys = InstallIf(options.clear_keys_for_picker, [] {
+    return sa::ClearLatchedKeysOnPress(
+        kVc3InSaPickerKey,
+        {VK_ESCAPE, VK_RETURN, VK_SPACE, VK_LBUTTON, VK_LEFT, VK_RIGHT});
+  });
 #ifdef MULTIVERSE_TEST_HARNESS
   sa::InstallTestHarness(LoadHarnessOptions(plugins));
 #endif
   core::Log(
       "installed: user_files=%d display=%d window=%d movies=%d menu=%d "
-      "prologue=%d frame_limit=%d",
-      user_files, display, window, movies, menu, prologue, frame_limit);
+      "prologue=%d frame_limit=%d picker_keys=%d",
+      user_files, display, window, movies, menu, prologue, frame_limit,
+      picker_keys);
 }
 
 }  // namespace

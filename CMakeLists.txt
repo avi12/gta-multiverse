@@ -36,6 +36,7 @@ add_library(multiverse_sa STATIC
   src/sa/display_setup.cc
   src/sa/frame_events.cc
   src/sa/frame_limiter.cc
+  src/sa/latched_keys.cc
   src/sa/player.cc
   src/sa/prologue_skip.cc
   src/sa/script_space.cc

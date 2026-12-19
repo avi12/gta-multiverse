@@ -25,6 +25,9 @@ struct Options {
   // Frame cap; sa::kMonitorRefreshRate (-1) = the monitor's refresh rate,
   // 0 = the game's own behaviour.
   int frame_limit = sa::kMonitorRefreshRate;
+  // Forget stale Esc/Enter/... presses when VC3inSA's picker key goes down,
+  // so the picker does not close the moment it opens.
+  bool clear_keys_for_picker = true;
 };
 
 // Reads `ini` ([Quickstart] section); missing keys keep their defaults.

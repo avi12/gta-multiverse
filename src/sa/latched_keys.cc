@@ -1,0 +1,39 @@
+#include "sa/latched_keys.h"
+
+#include <windows.h>
+
+#include <vector>
+
+#include "core/log.h"
+#include "sa/frame_events.h"
+
+namespace multiverse::sa {
+namespace {
+
+// GetKeyState's high bit: the key is down.
+constexpr SHORT kKeyDown = static_cast<SHORT>(0x8000);
+
+int trigger_key = 0;
+std::vector<int> cleared_keys;
+bool trigger_was_down = false;
+
+void ClearOnTriggerEdge() {
+  const bool down = (GetKeyState(trigger_key) & kKeyDown) != 0;
+  if (down && !trigger_was_down) {
+    // The result is the stale press being consumed; drop it.
+    for (const int key : cleared_keys) GetAsyncKeyState(key);
+    core::Log("latched keys: cleared %zu keys on key 0x%02X",
+              cleared_keys.size(), trigger_key);
+  }
+  trigger_was_down = down;
+}
+
+}  // namespace
+
+bool ClearLatchedKeysOnPress(int trigger, std::initializer_list<int> keys) {
+  trigger_key = trigger;
+  cleared_keys.assign(keys);
+  return RunEveryFrame(&ClearOnTriggerEdge);
+}
+
+}  // namespace multiverse::sa

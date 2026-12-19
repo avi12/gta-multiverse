@@ -42,6 +42,8 @@ Options LoadOptions(const std::filesystem::path& ini) {
       ReadSwitch(ini, L"SkipPrologue", options.skip_prologue);
   options.frame_limit = static_cast<int>(GetPrivateProfileIntW(
       kSection, L"FrameLimit", options.frame_limit, ini.c_str()));
+  options.clear_keys_for_picker =
+      ReadSwitch(ini, L"ClearKeysForVcPicker", options.clear_keys_for_picker);
   return options;
 }
 
