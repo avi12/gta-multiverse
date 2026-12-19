@@ -13,6 +13,7 @@
 #include "AnimBlendAssociation.h"
 #include "AnimManager.h"
 #include "Camera.h"
+#include "Draw.h"
 #include "General.h"
 #include "PlayerPed.h"
 #include "RpAnimBlend.h"
@@ -25,6 +26,9 @@
 
 namespace multiverse_guest {
 namespace {
+
+// Halves a field of view.
+constexpr float kHalf = 0.5f;
 
 // A blend rate that finishes within one frame.
 constexpr float kInstantBlend = 1000.0f;
@@ -130,6 +134,11 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     // active mode's own camera is already at the sweep's end.
     multiverse_guest::Store(TheCamera.GetPosition(), player->camera_position);
     multiverse_guest::Store(TheCamera.GetForward(), player->camera_forward);
+    multiverse_guest::Store(TheCamera.GetUp(), player->camera_up);
+    // Cars and cutscenes have their own lens.
+    player->camera_tan_half_vertical_fov =
+        Tan(DEGTORAD(CDraw::GetFOV()) * multiverse_guest::kHalf) /
+        multiverse::kGuestReferenceAspect;
   }
   return true;
 }

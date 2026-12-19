@@ -23,7 +23,10 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 8;
+constexpr uint32_t kEngineApiVersion = 9;
+
+// Guests take a field of view as the horizontal angle of a screen this shape.
+constexpr float kGuestReferenceAspect = 4.0f / 3.0f;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -118,6 +121,8 @@ struct PlayerState {
   float gait;     // 0 standing, 1 walking, 2 running; between them, a blend.
   float camera_position[3];
   float camera_forward[3];
+  float camera_up[3];
+  float camera_tan_half_vertical_fov;
 };
 
 }  // namespace multiverse

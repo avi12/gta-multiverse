@@ -29,7 +29,7 @@ struct Handover {
   std::size_t size;
   std::size_t inside;
   portal::Vector3 last_position;
-  float view_tan;
+  float unused;  // Keeps the layout the previous DLL wrote.
   std::array<Note, multiverse::kMaxDoors> notes;
 };
 
@@ -43,8 +43,7 @@ void HandOver(Session& session, HWND window) {
   Handover handover = {.version = kHandoverVersion,
                        .size = sizeof(Handover),
                        .inside = session.inside,
-                       .last_position = session.last_position,
-                       .view_tan = session.view_tan};
+                       .last_position = session.last_position};
   for (std::size_t i = 0; i < session.worlds.size(); ++i) {
     World& world = *session.worlds[i];
     handover.notes.at(i) = {world.guest.Detach(), multiverse::kEngineApiVersion,
@@ -74,7 +73,6 @@ void TakeOver(Session& session, HWND window) {
   }
   session.inside = handover.inside;
   session.last_position = handover.last_position;
-  session.view_tan = handover.view_tan;
   session.has_booted = true;
   for (std::size_t i = 0; i < session.worlds.size(); ++i) {
     World& world = *session.worlds[i];

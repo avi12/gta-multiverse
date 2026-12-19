@@ -116,6 +116,10 @@ multiverse::PlayerState HostPlayer(const core::View& view) {
   player.camera_forward[0] = view.forward.x;
   player.camera_forward[1] = view.forward.y;
   player.camera_forward[2] = view.forward.z;
+  player.camera_up[0] = view.up.x;
+  player.camera_up[1] = view.up.y;
+  player.camera_up[2] = view.up.z;
+  player.camera_tan_half_vertical_fov = view.tan_half_vertical_fov;
   return player;
 }
 
@@ -145,7 +149,6 @@ void PlayInHost(Session& session, float seconds) {
   if (!view) {
     return;
   }
-  session.view_tan = view->tan_half_vertical_fov;
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view->forward);
   }
@@ -171,22 +174,14 @@ void PlayInHost(Session& session, float seconds) {
   }
 }
 
-// The camera following a guest's player, taken to have San Andreas' lens.
-core::View ViewOf(const Session& session,
-                  const multiverse::PlayerState& player) {
-  const Vector3 forward = {player.camera_forward[0], player.camera_forward[1],
-                           player.camera_forward[2]};
-  const float level = std::hypot(forward.x, forward.y);
-  const bool is_vertical = level <= 0.0f;
-  const Vector3 upward = is_vertical
-                             ? Vector3{0.0f, 0.0f, 1.0f}
-                             : Vector3{-forward.z * forward.x / level,
-                                       -forward.z * forward.y / level, level};
+// The camera a guest draws with, whichever of its cameras that is.
+core::View ViewOf(const multiverse::PlayerState& player) {
   return {{player.camera_position[0], player.camera_position[1],
            player.camera_position[2]},
-          forward,
-          upward,
-          session.view_tan};
+          {player.camera_forward[0], player.camera_forward[1],
+           player.camera_forward[2]},
+          {player.camera_up[0], player.camera_up[1], player.camera_up[2]},
+          player.camera_tan_half_vertical_fov};
 }
 
 // Where `camera`, at the host end of `link`, stands as seen from its far end.
@@ -298,7 +293,7 @@ void PlayInGuest(Session& session, World& current, float seconds) {
   const Vector3 before = session.last_position;
   const Vector3 position = PositionOf(player);
   session.last_position = position;
-  const core::View view = ViewOf(session, player);
+  const core::View view = ViewOf(player);
   const core::View before_view = session.last_guest_view.value_or(view);
   session.last_guest_view = view;
   if (IsHotkeyPressed(session)) {

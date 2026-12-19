@@ -13,7 +13,6 @@ constexpr float kCutCosine = 0.8f;
 constexpr float kDegreesPerRadian = 57.29577951f;
 // The guests describe their field of view as the horizontal one of a 4:3
 // screen and widen it themselves.
-constexpr float kGuestReferenceAspect = 4.0f / 3.0f;
 constexpr float kMinimumNearClip = 0.3f;
 constexpr float kHalf = 0.5f;
 // Turns the tangent of half a field of view into the whole angle.
@@ -57,6 +56,7 @@ multiverse::PlayerState Carry(const Anchor& from, const Anchor& to,
   Store(Carry(from, to, Load(player.position)), carried.position);
   Store(Carry(from, to, Load(player.camera_position)), carried.camera_position);
   Store(Turn(Load(player.camera_forward), turn), carried.camera_forward);
+  Store(Turn(Load(player.camera_up), turn), carried.camera_up);
   carried.heading = player.heading + turn;
   return carried;
 }
@@ -158,7 +158,7 @@ multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view) {
   Store(Turn(view.up, turn), camera.up);
   camera.fov_degrees =
       kDegreesPerHalfAngleRadian *
-      std::atan(view.tan_half_vertical_fov * kGuestReferenceAspect);
+      std::atan(view.tan_half_vertical_fov * multiverse::kGuestReferenceAspect);
 
   // Depth of the nearest corner: everything closer lies before the doorway.
   float nearest = 0.0f;

@@ -54,7 +54,6 @@ struct Session {
   std::array<Hub, kMaxPlaces> hubs = {};
   std::size_t inside = kHostPlace;     // The world the player is in.
   portal::Vector3 last_position = {};  // Theirs, in that world.
-  float view_tan = 0.0f;  // Half the field of view, taken from San Andreas.
   LARGE_INTEGER last_tick = {};
   int settled_frames = 0;
   std::uint64_t last_engine_check = 0;  // GetTickCount64.
