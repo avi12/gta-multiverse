@@ -1,7 +1,7 @@
 // Engine changes reach the running game by restarting the guest from the new
 // DLL.
 
-#include "plugins/portals/gameplay/engines.h"
+#include "plugins/portals/gameplay/swap/engines.h"
 
 #include <cstdint>
 

@@ -1,7 +1,7 @@
 // Starting the guests, and restarting those whose engine was rebuilt.
 
-#ifndef GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_ENGINES_H_
-#define GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_ENGINES_H_
+#ifndef GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_SWAP_ENGINES_H_
+#define GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_SWAP_ENGINES_H_
 
 #include <d3d9.h>
 #include <windows.h>
@@ -23,4 +23,4 @@ void RestartRebuiltEngines(Session& session, HWND window,
 
 }  // namespace multiverse::portals
 
-#endif  // GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_ENGINES_H_
+#endif  // GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_SWAP_ENGINES_H_

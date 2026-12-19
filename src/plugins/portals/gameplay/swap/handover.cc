@@ -2,13 +2,14 @@
 // heap, under a property of the game window, so the host plugin need not know
 // about it and it can change without a game restart.
 
-#include "plugins/portals/gameplay/handover.h"
+#include "plugins/portals/gameplay/swap/handover.h"
 
 #include <array>
 #include <cstdint>
 #include <cstring>
 
 #include "core/files/log.h"
+#include "core/geometry.h"
 #include "engine_api/engine_api.h"
 
 namespace multiverse::portals {
@@ -85,6 +86,27 @@ void TakeOver(Session& session, HWND window) {
       world.guest.Stop();
       world.engine_time = 0;  // Restarts it from the engine now on disk.
     }
+  }
+}
+
+static_assert(kKeptRows == kMaxPlaces);
+
+void KeepRows(const Session& session, KeptRows& kept) {
+  for (std::size_t i = 0; i < kKeptRows; ++i) {
+    const Hub& hub = session.hubs[i];
+    const portal::Anchor& centre = hub.centre;
+    KeptRows::Row& row = kept.rows[i];
+    core::Store(centre.floor, row.floor);
+    row.heading = centre.heading;
+    row.is_placed = hub.is_placed;
+  }
+}
+
+void RestoreRows(Session& session, const KeptRows& kept) {
+  for (std::size_t i = 0; i < kKeptRows; ++i) {
+    const KeptRows::Row& row = kept.rows[i];
+    session.hubs[i].centre = {core::Load(row.floor), row.heading};
+    session.hubs[i].is_placed = row.is_placed;
   }
 }
 

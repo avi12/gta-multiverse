@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <memory>
 #include <span>
 #include <utility>
@@ -10,8 +11,8 @@
 #include "core/files/log.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/frames.h"
-#include "plugins/portals/gameplay/handover.h"
 #include "plugins/portals/gameplay/hooks/after_effects.h"
+#include "plugins/portals/gameplay/swap/handover.h"
 #include "plugins/portals/gameplay_api.h"
 #include "plugins/portals/session.h"
 #include "sa/addresses.h"
@@ -29,8 +30,11 @@ float SecondsSinceLastFrame(Session& session) {
       static_cast<float>(now.QuadPart - session.last_tick.QuadPart) /
       static_cast<float>(frequency.QuadPart);
   session.last_tick = now;
-  return seconds < multiverse::kMaxStepSeconds ? seconds
-                                               : multiverse::kMaxStepSeconds;
+  return std::min(seconds, multiverse::kMaxStepSeconds);
+}
+
+Session& StateOf(void* state) {
+  return *static_cast<Session*>(state);
 }
 
 }  // namespace
@@ -39,14 +43,7 @@ float SecondsSinceLastFrame(Session& session) {
 using multiverse::portals::GuestConfig;
 using multiverse::portals::KeptRows;
 using multiverse::portals::Session;
-
-namespace {
-
-Session& StateOf(void* state) {
-  return *static_cast<Session*>(state);
-}
-
-}  // namespace
+using multiverse::portals::StateOf;
 
 void* MultiverseGameplayStart(const GuestConfig* guests,
                               std::size_t guest_count, const KeptRows* kept,

@@ -10,8 +10,8 @@
 
 #include "core/keys.h"
 #include "core/memory/memory.h"
-#include "plugins/portals/gameplay/engines.h"
 #include "plugins/portals/gameplay/places.h"
+#include "plugins/portals/gameplay/swap/engines.h"
 #include "plugins/portals/gameplay/travel.h"
 #include "portal/portal_math.h"
 #include "portal/portal_renderer.h"
@@ -286,27 +286,6 @@ void PlayInGuest(Session& session, World& current, float seconds) {
 }
 
 }  // namespace
-
-static_assert(kKeptRows == kMaxPlaces);
-
-void KeepRows(const Session& session, KeptRows& kept) {
-  for (std::size_t i = 0; i < kKeptRows; ++i) {
-    const Hub& hub = session.hubs[i];
-    const portal::Anchor& centre = hub.centre;
-    kept.rows[i] = {{centre.floor.x, centre.floor.y, centre.floor.z},
-                    centre.heading,
-                    hub.is_placed};
-  }
-}
-
-void RestoreRows(Session& session, const KeptRows& kept) {
-  for (std::size_t i = 0; i < kKeptRows; ++i) {
-    const KeptRows::Row& row = kept.rows[i];
-    session.hubs[i].centre = {{row.floor[0], row.floor[1], row.floor[2]},
-                              row.heading};
-    session.hubs[i].is_placed = row.is_placed;
-  }
-}
 
 IDirect3DDevice9* Device() {
   return *core::FromAddress<IDirect3DDevice9**>(sa::address::kD3D9Device);

@@ -6,7 +6,6 @@
 #include <d3d9.h>
 #include <windows.h>
 
-#include "plugins/portals/gameplay_api.h"
 #include "plugins/portals/session.h"
 
 namespace multiverse::portals {
@@ -21,10 +20,6 @@ void DrawInHostWorld(Session& session);
 
 // After its HUD: the guest the player is in covers the screen.
 void DrawOverHost(Session& session);
-
-// The rows of doorways, carried across a swap.
-void KeepRows(const Session& session, KeptRows& kept);
-void RestoreRows(Session& session, const KeptRows& kept);
 
 IDirect3DDevice9* Device();
 HWND GameWindow();
