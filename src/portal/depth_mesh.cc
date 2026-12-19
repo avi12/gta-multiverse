@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "bridge/depth_block.h"
+#include "portal/straighten.h"
 
 namespace multiverse::portal {
 namespace {
@@ -231,6 +232,7 @@ void DepthFrame::Poll() {
   const bool is_whole =
       block_->sequence.load(std::memory_order_relaxed) == sequence;
   if (is_whole) {
+    StraightenThin(metres, bridge::kDepthColumns);
     metres_ = std::move(metres);
     sequence_ = sequence;
     frame_id_ = frame_id;

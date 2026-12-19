@@ -16,4 +16,8 @@ cl /nologo /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /DNOMINMAX /I "%R%\src"
 cl /nologo /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /DNOMINMAX /I "%R%\src" ^
   "%~dp0rays_test.cc" "%R%\src\plugins\gta5\depth\rays.cc" "%R%\src\plugins\gta5\camera_math.cc" ^
   /Fo"%R%\build\gta5\test\\" /Fe"%R%\build\gta5\test\rays_test.exe" || exit /b 1
-"%R%\build\gta5\test\rays_test.exe"
+"%R%\build\gta5\test\rays_test.exe" || exit /b 1
+cl /nologo /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /DNOMINMAX /I "%R%\src" ^
+  "%~dp0straighten_test.cc" "%R%\src\portal\straighten.cc" ^
+  /Fo"%R%\build\gta5\test\\" /Fe"%R%\build\gta5\test\straighten_test.exe" || exit /b 1
+"%R%\build\gta5\test\straighten_test.exe"
