@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <vector>
 
 #include "core/log.h"
@@ -38,14 +39,20 @@ void RunAll(const char* when, std::vector<StartupCallback>& callbacks) {
   callbacks.clear();
 }
 
-bool ends_at_quit = false;
+bool should_end_at_quit = false;
+
+// `mov eax, [0xC17054]` starts with these two bytes; they become a jump.
+constexpr std::uint8_t kMovEaxFromMemory = 0xA1;
+constexpr std::uint8_t kWindowHandleLowByte = 0x54;
+constexpr std::uint8_t kJmpShort = 0xEB;
+constexpr std::uint8_t kToNotRunning = 0x12;
 
 int WINAPI WinMainAfterPlugins(HINSTANCE instance, HINSTANCE previous,
                                LPSTR command_line, int show) {
   RunAll("plugins loaded (at WinMain)", PluginsLoadedCallbacks());
   const int result = core::FromAddress<WinMainFn>(original_win_main)(
       instance, previous, command_line, show);
-  if (ends_at_quit) {
+  if (should_end_at_quit) {
     // The game has saved and shut down by now; only unloading is left.
     TerminateProcess(GetCurrentProcess(), static_cast<UINT>(result));
   }
@@ -68,10 +75,10 @@ bool HookSelectDeviceStart() {
 }  // namespace
 
 bool InstallCleanExit() {
-  ends_at_quit = true;
-  return core::PatchBytes("ignore a windowless copy",
-                          address::kRunningWithoutWindow, {0xA1, 0x54},
-                          {0xEB, 0x12});
+  should_end_at_quit = true;
+  return core::PatchBytes(
+      "ignore a windowless copy", address::kRunningWithoutWindow,
+      {kMovEaxFromMemory, kWindowHandleLowByte}, {kJmpShort, kToNotRunning});
 }
 
 bool RunAfterPluginsLoaded(StartupCallback callback) {
