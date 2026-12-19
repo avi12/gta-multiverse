@@ -59,6 +59,7 @@ add_library(multiverse_sa STATIC
   src/sa/boot_flow.cc
   src/sa/camera.cc
   src/sa/display_setup.cc
+  src/sa/escape_guard.cc
   src/sa/frame_events.cc
   src/sa/frame_limiter.cc
   src/sa/host_input.cc
@@ -101,7 +102,7 @@ set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 # The half of the portals the running game swaps in when rebuilt.
 add_library(multiverse_gameplay SHARED src/plugins/portals/gameplay.cc)
 target_link_libraries(multiverse_gameplay
-                      PRIVATE multiverse_sa multiverse_portal)
+                      PRIVATE multiverse_sa multiverse_portal comctl32)
 
 # `cmake --install build --prefix "<San Andreas folder>"` drops the plugin
 # into the game's scripts folder, where the ASI loader picks it up.

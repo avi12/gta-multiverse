@@ -16,6 +16,7 @@
 #include "portal/portal_renderer.h"
 #include "sa/addresses.h"
 #include "sa/camera.h"
+#include "sa/escape_guard.h"
 #include "sa/frame_events.h"
 #include "sa/host_input.h"
 #include "sa/player.h"
@@ -255,6 +256,8 @@ void MultiverseGameplayFrame(Session* session) {
   if (is_outside_game) {
     return;
   }
+  multiverse::sa::GuardEscape(multiverse::portals::GameWindow(),
+                              session->inside != nullptr);
   if (session->inside) {
     multiverse::portals::PlayInside(*session, seconds);
   } else {

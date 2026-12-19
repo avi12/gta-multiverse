@@ -10,8 +10,7 @@
 
 namespace multiverse::sa {
 
-// This frame's input, empty while `window` is not in the foreground. Escape is
-// left to San Andreas, so its pause menu keeps working.
+// This frame's input, empty while `window` is not in the foreground.
 multiverse::InputFrame ReadInput(HWND window);
 
 // Stops CJ from obeying the player, or gives control back.

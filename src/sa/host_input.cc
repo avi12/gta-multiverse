@@ -44,8 +44,7 @@ multiverse::InputFrame ReadInput(HWND window) {
   }
   input.has_focus = 1;
   for (int i_key = kFirstKeyboardKey; i_key < multiverse::kKeyCount; ++i_key) {
-    const bool is_key_held =
-        i_key != VK_ESCAPE && (GetAsyncKeyState(i_key) & kKeyHeld) != 0;
+    const bool is_key_held = (GetAsyncKeyState(i_key) & kKeyHeld) != 0;
     if (is_key_held) {
       input.key_down[i_key] = 1;
     }
