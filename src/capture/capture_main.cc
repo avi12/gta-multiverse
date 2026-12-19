@@ -29,6 +29,8 @@ constexpr DWORD kPollMs = 4;
 constexpr DWORD kFindMs = 100;
 constexpr ULONGLONG kMsPerSecond = 1000;
 constexpr ULONGLONG kDefaultWaitSeconds = 30;
+// About two frames of a game at 60 fps, from its camera to its window.
+constexpr DWORD kDefaultPoseDelayMs = 33;
 constexpr int kDecimal = 10;
 
 // To stderr and `capture.log` beside the executable.
@@ -45,8 +47,8 @@ void Log(const std::string& message) {
 struct Options {
   Query query;
   std::wstring region = bridge::kRegionName;
-  // How long after a host pose the window shows it.
-  DWORD pose_delay_ms = 0;
+  // How long after the camera takes a pose the window shows it.
+  DWORD pose_delay_ms = kDefaultPoseDelayMs;
   // How long to wait for the window to appear.
   ULONGLONG wait_seconds = kDefaultWaitSeconds;
 };

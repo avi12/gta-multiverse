@@ -38,7 +38,9 @@ struct Vector3 {
 };
 
 // Where the sender's camera and player are, in the sender's own world units
-// and axes.
+// and axes. The peer's pose says only what it did with the host's: `frame_id`
+// is the host frame its camera shows (0 while it shows none) and `crossings`
+// counts the walks back.
 struct Pose {
   std::uint64_t frame_id;
   std::uint64_t timestamp_ticks;  // QueryPerformanceCounter.
@@ -51,7 +53,7 @@ struct Pose {
   float vertical_fov;    // Radians.
   float near_plane;
   float far_plane;
-  std::uint32_t reserved;
+  std::uint32_t crossings;  // Walks through the doorway into the other side.
 };
 
 struct PictureInfo {

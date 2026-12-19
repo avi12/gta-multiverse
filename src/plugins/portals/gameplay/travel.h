@@ -15,6 +15,9 @@ namespace multiverse::portals {
 void Travel(Session& session, std::size_t to,
             const multiverse::PlayerState& player);
 
+// Stands the player just outside the bridge's doorway, facing away from it.
+void ReturnFromBridge(Session& session);
+
 // Brings the player of a guest that has stopped back to San Andreas.
 void Abandon(Session& session);
 

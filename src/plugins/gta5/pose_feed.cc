@@ -47,4 +47,29 @@ std::optional<bridge::Pose> PoseFeed::Poll(ULONGLONG now_ms) {
   return is_live ? pose : std::nullopt;
 }
 
+std::optional<bridge::Pose> PoseFeed::Latest() const {
+  return is_open_ ? bridge::ReadPose(region_.ChannelOf(bridge::Side::kHost))
+                  : std::nullopt;
+}
+
+DWORD PoseFeed::HostProcess() const {
+  return is_open_
+             ? region_.ChannelOf(bridge::Side::kHost).writer_process_id.load()
+             : 0;
+}
+
+void PoseFeed::Report(std::uint64_t shown_frame_id, std::uint32_t returns) {
+  if (!is_open_) {
+    return;
+  }
+
+  LARGE_INTEGER ticks = {};
+  QueryPerformanceCounter(&ticks);
+  bridge::Pose pose = {};
+  pose.frame_id = shown_frame_id;
+  pose.timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart);
+  pose.crossings = returns;
+  bridge::WritePose(region_.ChannelOf(bridge::Side::kPeer), pose);
+}
+
 }  // namespace multiverse::gta5

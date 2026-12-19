@@ -36,6 +36,13 @@ bool HasPeerExited(const bridge::SharedRegion& region) {
   return WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0;
 }
 
+// The peer's count of walks back.
+std::uint32_t ReturnsOf(const bridge::SharedRegion& region) {
+  const std::optional<bridge::Pose> pose =
+      bridge::ReadPose(region.ChannelOf(bridge::Side::kPeer));
+  return pose ? pose->crossings : 0;
+}
+
 bridge::Vector3 ToBridge(const core::Vector3& vector) {
   return {vector.x, vector.y, vector.z};
 }
@@ -54,6 +61,7 @@ bool BridgeDoorway::Connect() {
       core::Log("bridge: the peer has gone");
       ReleaseDevice();
       region_.reset();
+      is_away_ = false;
     }
     return region_ != nullptr;
   }
@@ -103,7 +111,8 @@ void BridgeDoorway::SendPose(const core::View& view,
       .player_heading = heading,
       .vertical_fov = 2.0f * std::atan(view.tan_half_vertical_fov),
       .near_plane = portal::GuestCamera(here, view).near_clip,
-      .far_plane = kFarPlane};
+      .far_plane = kFarPlane,
+      .crossings = crossings_};
   bridge::WritePose(region_->ChannelOf(bridge::Side::kHost), pose);
   region_->Signal(bridge::Side::kHost);
 }
@@ -177,6 +186,28 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
   const bool is_publishing =
       picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
   is_shown_ = is_publishing;
+}
+
+bool BridgeDoorway::Enter(const core::Vector3& from, const core::Vector3& to) {
+  const bool has_walked_through =
+      region_ && is_shown_ &&
+      portal::Crossed(door_, portal::kDoorwayWidth, from, to);
+  if (has_walked_through) {
+    ++crossings_;
+    returns_ = bridge::CrossingWatch(ReturnsOf(*region_));
+    is_away_ = true;
+    core::Log("bridge: the player walked through");
+  }
+  return has_walked_through;
+}
+
+bool BridgeDoorway::HasComeBack() {
+  const bool has_returned =
+      is_away_ && region_ && returns_.Take(ReturnsOf(*region_));
+  if (has_returned) {
+    is_away_ = false;
+  }
+  return has_returned;
 }
 
 void BridgeDoorway::Draw(IDirect3DDevice9* device) const {

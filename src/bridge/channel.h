@@ -10,6 +10,24 @@
 
 namespace bridge {
 
+// Watches the other side's Pose::crossings for a new walk through. A writer
+// that starts again counts from 0, which is not one.
+class CrossingWatch {
+ public:
+  explicit CrossingWatch(std::uint32_t seen) : seen_(seen) {
+  }
+
+  // True once for each new count.
+  bool Take(std::uint32_t count) {
+    const bool is_new = count != seen_ && count != 0;
+    seen_ = count;
+    return is_new;
+  }
+
+ private:
+  std::uint32_t seen_;
+};
+
 void WritePose(Channel& channel, const Pose& pose);
 
 // Nothing before the first pose, or if the writer kept interrupting.

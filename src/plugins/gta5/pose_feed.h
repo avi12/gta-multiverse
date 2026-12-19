@@ -27,6 +27,16 @@ class PoseFeed {
   // memory from before the first call does not count.
   std::optional<bridge::Pose> Poll(ULONGLONG now_ms);
 
+  // The last pose written, however old.
+  [[nodiscard]] std::optional<bridge::Pose> Latest() const;
+
+  // The host's process, or 0 before it has joined.
+  [[nodiscard]] DWORD HostProcess() const;
+
+  // Tells the host which of its frames the camera shows (0 for none) and how
+  // often the player has walked back.
+  void Report(std::uint64_t shown_frame_id, std::uint32_t returns);
+
  private:
   bridge::SharedRegion region_;
   std::optional<std::uint64_t> last_ticks_;

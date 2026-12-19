@@ -26,6 +26,7 @@ add_library(multiverse_core STATIC
   src/core/files/bitmap.cc
   src/core/files/log.cc
   src/core/monitor.cc
+  src/core/windows/foreground.cc
   src/core/files/paths.cc
   src/core/memory/patch.cc
   src/core/files/fault.cc

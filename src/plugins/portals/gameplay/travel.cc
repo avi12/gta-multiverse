@@ -72,6 +72,21 @@ void Travel(Session& session, std::size_t to,
   core::Log("player went from world %zu to %zu", from, to);
 }
 
+void ReturnFromBridge(Session& session) {
+  const portal::Anchor door = BridgeAnchor(session);
+  const float heading = door.heading + std::numbers::pi_v<float>;
+  const portal::Vector3 position = Beyond(door, -kReturnBefore);
+  if (!sa::TeleportPlayer(position)) {
+    core::Log("bridge: cannot stand the player at %.1f %.1f %.1f", position.x,
+              position.y, position.z);
+    return;
+  }
+  sa::TurnPlayer(heading);
+  sa::SetPlayerHeading(heading);
+  session.last_position = position;
+  core::Log("bridge: the player came back");
+}
+
 bool HasReturned(Session& session) {
   if (!session.resume) {
     return false;

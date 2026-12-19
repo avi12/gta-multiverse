@@ -1,5 +1,6 @@
 // Publishes scaled pictures as the bridge peer's, each answering the host pose
-// that was current when it was captured.
+// the game's camera showed when it was rendered, as the game's plugin reports
+// it in the peer pose.
 #ifndef CAPTURE_PUBLISHER_H_
 #define CAPTURE_PUBLISHER_H_
 
@@ -17,10 +18,11 @@ namespace capture {
 
 class Publisher {
  public:
-  // A picture is taken to show the pose of `pose_delay_ms` before its capture.
+  // A picture is taken to show what was reported `pose_delay_ms` before its
+  // capture: the game's render latency.
   Publisher(const bridge::SharedRegion& region, DWORD pose_delay_ms);
 
-  // Records the host's pose; call it more often than the host moves.
+  // Records the reported frame; call it more often than the game renders.
   void SamplePose();
 
   void Publish(Scaler& scaler, const Frame& frame);
@@ -30,7 +32,7 @@ class Publisher {
   void KeepAlive(Scaler& scaler);
 
  private:
-  // A host pose's frame and the time it was first seen.
+  // A reported host frame (0 for none) and the time it was first seen.
   struct Sample {
     std::uint64_t frame_id = 0;
     std::uint64_t seen_ticks = 0;

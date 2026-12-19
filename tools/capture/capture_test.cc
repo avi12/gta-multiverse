@@ -116,12 +116,16 @@ std::uint32_t StampOf(const std::byte* pixels) {
   return stamp;
 }
 
-// The pose the test's host writes; the helper must answer it.
+// The frame the test's plugin reports showing; the helper must answer it.
+void Report(const bridge::SharedRegion& region, std::uint64_t frame_id) {
+  bridge::Pose pose{};
+  pose.frame_id = frame_id;
+  bridge::WritePose(region.ChannelOf(bridge::Side::kPeer), pose);
+}
+
 std::uint64_t WriteNextPose(const bridge::SharedRegion& region) {
   static std::uint64_t frame_id = 0;
-  bridge::Pose pose{};
-  pose.frame_id = ++frame_id;
-  bridge::WritePose(region.ChannelOf(bridge::Side::kHost), pose);
+  Report(region, ++frame_id);
   return frame_id;
 }
 
@@ -219,6 +223,30 @@ bool Measure(const bridge::SharedRegion& region) {
   return Report(results);
 }
 
+// Once the plugin shows no host frame, pictures must answer none.
+bool AnswersNothing(const bridge::SharedRegion& region) {
+  Report(region, 0);
+  bridge::Channel& channel = region.ChannelOf(bridge::Side::kPeer);
+  const ULONGLONG deadline = GetTickCount64() + kTimeoutMs;
+  bool is_cleared = false;
+  bool is_waiting = true;
+  while (is_waiting) {
+    const bool is_in_time = GetTickCount64() <= deadline;
+    const bool is_signalled =
+        is_in_time && region.Wait(bridge::Side::kPeer, kKeepAliveMs);
+    if (!is_signalled) {
+      break;
+    }
+
+    const std::optional<std::uint32_t> slot = bridge::AcquirePicture(channel);
+    is_cleared = slot && channel.pictures[*slot].answered_frame_id == 0;
+    bridge::ReleasePicture(channel);
+    is_waiting = !is_cleared;
+  }
+
+  return is_cleared || Fail("still answering a pose while showing none");
+}
+
 // With the target frozen, pictures must keep coming.
 bool StaysAlive(const bridge::SharedRegion& region, HANDLE thread) {
   SuspendThread(thread);
@@ -267,6 +295,7 @@ bool Run(const std::wstring& helper) {
       Start(job.get(), quoted + L" --pid " + std::to_wstring(target.id) +
                            L" --name " + name);
   const bool is_relayed = capture.process && Measure(region) &&
+                          AnswersNothing(region) &&
                           StaysAlive(region, target.thread.get());
   if (!is_relayed) {
     return false;

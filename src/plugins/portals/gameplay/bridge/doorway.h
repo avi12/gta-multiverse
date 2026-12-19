@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "bridge/channel.h"
 #include "bridge/d3d9_transfer.h"
 #include "bridge/shared_region.h"
 #include "portal/portal_math.h"
@@ -27,6 +28,13 @@ class BridgeDoorway {
   void Update(IDirect3DDevice9* device, const portal::Anchor& door,
               const core::View& view, const core::Vector3& player,
               float heading);
+
+  // True when the player's move from `from` to `to` walks through the doorway
+  // while it shows a picture. The next Update tells the peer.
+  bool Enter(const core::Vector3& from, const core::Vector3& to);
+
+  // True once when the peer says the player walked back.
+  bool HasComeBack();
 
   // Draws nothing until the next Update.
   void Hide() {
@@ -61,8 +69,11 @@ class BridgeDoorway {
   std::uint64_t picture_id_ = 0;    // The peer's, last uploaded.
   std::uint64_t picture_time_ = 0;  // GetTickCount64 of that upload.
   std::uint64_t last_probe_ = 0;    // GetTickCount64.
-  core::View picture_view_ = {};    // The camera it was rendered from.
-  core::View eye_ = {};             // The player's, this frame.
+  std::uint32_t crossings_ = 0;     // Walks into the peer's world.
+  bridge::CrossingWatch returns_{0};
+  bool is_away_ = false;
+  core::View picture_view_ = {};  // The camera it was rendered from.
+  core::View eye_ = {};           // The player's, this frame.
   portal::Anchor door_ = {};
   bool is_shown_ = false;
   bool has_logged_failure_ = false;

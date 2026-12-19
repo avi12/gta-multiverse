@@ -6,6 +6,12 @@ when no new pose arrives for 500 ms or F8 turns it off.
 
 - `probe.cc` entry, script loop, F8, player log; `pose_feed` the bridge;
   `camera_math` anchor and angles (pure); `scripted_camera` the natives.
+- `visit/` the walk into Los Santos and back: `doorstep` (pure), `visit` (the
+  natives). A new `Pose::crossings` from the host releases the camera, teleports
+  the player to the anchor and draws the doorway back; walking back bumps the
+  peer pose's `crossings` and focuses San Andreas.
+- The peer pose's `frame_id` is the host frame the camera shows, 0 for none;
+  `src/capture` stamps its pictures with it.
 - While driven the HUD is hidden, streaming focus follows the camera and the
   player is frozen.
 - The log is `multiverse_gta5.log` beside the plugin.
@@ -26,4 +32,5 @@ id as the peer channel's writer. The publisher is
 - `vertical_fov`: full vertical angle, radians.
 - `near_plane`: metres, clamped to 0.05-100.
 - `timestamp_ticks`: new on every publish; it is how silence is detected.
-- `player_*`, `far_plane`, `frame_id`: not read.
+- `frame_id`: echoed back. `crossings`, `player_heading`: the walk through.
+- `player_position`, `far_plane`: not read.

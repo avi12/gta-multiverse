@@ -41,8 +41,9 @@ Publisher::Publisher(const bridge::SharedRegion& region, DWORD pose_delay_ms)
 }
 
 void Publisher::SamplePose() {
+  // The peer's own pose: the host frame the game's camera shows.
   const std::optional<bridge::Pose> pose =
-      bridge::ReadPose(region_->ChannelOf(bridge::Side::kHost));
+      bridge::ReadPose(region_->ChannelOf(bridge::Side::kPeer));
   const bool is_new = pose && pose->frame_id != samples_[newest_].frame_id;
   if (is_new) {
     newest_ = (newest_ + 1) % kSamples;
@@ -54,7 +55,7 @@ std::uint64_t Publisher::PoseAt(std::uint64_t ticks) const {
   std::uint64_t frame_id = 0;
   for (std::size_t i = 0; i < kSamples; ++i) {
     const Sample& sample = samples_[(newest_ + kSamples - i) % kSamples];
-    const bool is_recorded = sample.frame_id != 0;
+    const bool is_recorded = sample.seen_ticks != 0;
     if (!is_recorded) {
       break;
     }

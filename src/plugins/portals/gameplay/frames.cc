@@ -8,9 +8,11 @@
 #include <cmath>
 #include <numbers>
 #include <span>
+#include <string_view>
 
 #include "core/keys.h"
 #include "core/memory/memory.h"
+#include "core/windows/foreground.h"
 #include "plugins/portals/gameplay/places.h"
 #include "plugins/portals/gameplay/swap/engines.h"
 #include "plugins/portals/gameplay/travel.h"
@@ -125,6 +127,10 @@ multiverse::PlayerState HostPlayer(const core::View& view) {
   return player;
 }
 
+// The programs the bridge's peer world runs as.
+constexpr std::array<std::wstring_view, 2> kPeerPrograms = {
+    L"GTA5_Enhanced.exe", L"GTA5.exe"};
+
 // Stands the bridge's doorway while its peer is there.
 void ShowBridge(Session& session, const core::View& view) {
   const bool is_wanted =
@@ -157,6 +163,10 @@ void PlayInHost(Session& session, float seconds) {
   if (HasReturned(session)) {
     return;
   }
+  if (session.bridge.HasComeBack()) {
+    ReturnFromBridge(session);
+    return;
+  }
   const auto view = sa::ActiveCamera();
   if (!view) {
     return;
@@ -164,7 +174,13 @@ void PlayInHost(Session& session, float seconds) {
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view->forward);
   }
+  const bool has_entered_bridge =
+      !has_jumped && session.bridge.Enter(before, position);
   ShowBridge(session, *view);
+  // After the pose that says so is out: San Andreas pauses once unfocused.
+  if (has_entered_bridge) {
+    core::BringProgramToFront(kPeerPrograms);
+  }
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     const bool is_shut =
         !IsOpen(session, i_place) || !session.hubs[kHostPlace].is_placed;

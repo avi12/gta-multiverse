@@ -1,23 +1,28 @@
 // multiverse_gta5.asi: the GTA V plugin's entry. It logs the build and where
 // the player stands, and while the host publishes poses on the frame bridge it
-// drives a scripted camera from them; F8 turns that off and on. Story mode
+// drives a scripted camera from them. When the host's player walks through its
+// doorway, the GTA V player takes over until they walk back. F8 turns that off and on. Story mode
 // only; Script Hook V closes the game online.
 
 #include <windows.h>
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
 
+#include "bridge/channel.h"
 #include "bridge/protocol.h"
 #include "core/files/log.h"
+#include "core/windows/foreground.h"
 #include "main.h"
 #include "natives.h"
 #include "plugins/gta5/camera_math.h"
 #include "plugins/gta5/pose_feed.h"
 #include "plugins/gta5/scripted_camera.h"
+#include "plugins/gta5/visit/visit.h"
 
 namespace {
 
@@ -58,6 +63,10 @@ void Run() {
   }
 
   multiverse::gta5::ScriptedCamera camera;
+  multiverse::gta5::Visit visit;
+  const std::optional<bridge::Pose> leftover = feed.Latest();
+  bridge::CrossingWatch entries(leftover ? leftover->crossings : 0);
+  std::uint32_t returns = 0;
   ULONGLONG reported_ms = 0;
   while (true) {
     const ULONGLONG now_ms = GetTickCount64();
@@ -68,12 +77,34 @@ void Run() {
     }
 
     const std::optional<bridge::Pose> pose = feed.Poll(now_ms);
+    const std::optional<bridge::Pose> latest = feed.Latest();
+    const bool has_entered = latest && entries.Take(latest->crossings);
+    const bool is_arriving = has_entered && g_is_enabled;
+    if (is_arriving) {
+      camera.Release();
+      feed.Report(0, returns);
+      visit.Arrive(latest->player_heading);
+    }
+
+    const bool is_driving = pose && g_is_enabled && !visit.IsActive();
     const std::optional<multiverse::gta5::CameraShot> shot =
-        pose && g_is_enabled ? multiverse::gta5::ShotOf(*pose) : std::nullopt;
+        is_driving ? multiverse::gta5::ShotOf(*pose) : std::nullopt;
     if (shot) {
       camera.Drive(*shot);
     } else {
       camera.Release();
+    }
+
+    const bool has_walked_back =
+        visit.IsActive() && visit.Update(feed.HostProcess());
+    if (has_walked_back) {
+      ++returns;
+    }
+
+    feed.Report(shot ? pose->frame_id : 0, returns);
+    // After the report that says so is out.
+    if (has_walked_back) {
+      multiverse::core::BringProcessToFront(feed.HostProcess());
     }
 
     WAIT(0);

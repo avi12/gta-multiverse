@@ -83,7 +83,7 @@ bridge::Pose MakePose(std::uint64_t frame_id) {
           .vertical_fov = value,
           .near_plane = value,
           .far_plane = value,
-          .reserved = 0};
+          .crossings = 0};
 }
 
 bool IsPoseOf(const bridge::Pose& pose, std::uint64_t frame_id) {
