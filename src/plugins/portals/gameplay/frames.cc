@@ -3,6 +3,7 @@
 
 #include "plugins/portals/gameplay/frames.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -34,6 +35,9 @@ constexpr float kTeleportDistance = 5.0f;
 constexpr Vector3 kStartCentre = {2503.0f, -1683.0f, 12.4f};
 constexpr float kStartHeading = -std::numbers::pi_v<float> / 2.0f;
 constexpr float kViewingDistance = 9.0f;
+// How far above the doorway's floor San Andreas' camera is kept, so aiming
+// ahead of a quick tilt cannot put it under the ground.
+constexpr float kLowestHostEye = 0.5f;
 // Beyond this a guest is paused and its doorway not drawn.
 constexpr float kActiveDistance = 80.0f;
 // Stands the current world's doorways in front of the player.
@@ -205,7 +209,9 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
     const multiverse::CameraOverride ahead = portal::GuestCamera(
         link, portal::Ahead(before, view,
                             static_cast<float>(session.picture_lag.Frames())));
-    const core::View aimed = portal::ViewOf(ahead, view.tan_half_vertical_fov);
+    core::View aimed = portal::ViewOf(ahead, view.tan_half_vertical_fov);
+    aimed.position.z =
+        std::max(aimed.position.z, link.guest.floor.z + kLowestHostEye);
     session.picture_lag.Requested(aimed);
     // What stands before the doorway would otherwise show inside it.
     sa::HoldCamera(aimed.position, core::Add(aimed.position, aimed.forward),
