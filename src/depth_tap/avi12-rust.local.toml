@@ -1,5 +1,0 @@
-# Exemptions of this crate from the house lint levels (rust-config-avi12), each with its reason
-
-[rust]
-# Direct3D 12 and shared memory are only reachable through FFI; each block has a SAFETY comment
-unsafe_code = "allow"

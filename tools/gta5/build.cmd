@@ -22,6 +22,7 @@ cl %FLAGS% "%R%\src\plugins\gta5\host.cc" "%R%\src\core\files\log.cc" ^
   /Fe"%R%\build\gta5\multiverse_gta5.asi" /link %LIBS% || exit /b 1
 :gameplay
 cl %FLAGS% "%R%\src\plugins\gta5\gameplay.cc" "%R%\src\plugins\gta5\camera_math.cc" ^
+  "%R%\src\plugins\gta5\depth\rays.cc" "%R%\src\plugins\gta5\depth\scan.cc" ^
   "%R%\src\plugins\gta5\pose_feed.cc" "%R%\src\plugins\gta5\scripted_camera.cc" ^
   "%R%\src\plugins\gta5\visit\doorstep.cc" "%R%\src\plugins\gta5\visit\visit.cc" ^
   "%R%\src\portal\portal_math.cc" "%R%\src\core\windows\foreground.cc" ^

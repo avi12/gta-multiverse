@@ -13,6 +13,10 @@ when no new pose arrives for 500 ms or F8 turns it off.
   natives). A new `Pose::crossings` from the host releases the camera, teleports
   the player to the anchor and draws the doorway back; walking back bumps the
   peer pose's `crossings` and focuses San Andreas.
+- `depth/` casts a grid of line tests from the host's camera, 4 ms a frame, and
+  shares the distances (`bridge/depth_block.h`); the host draws the picture as
+  that surface. Never read the game's depth buffer: hooking Direct3D 12 crashed
+  it (`ERR_GFX_STATE`).
 - While driven, each frame carries a stamp of the host frame it shows
   (`bridge/stamp/frame_stamp.h`), which `src/capture` reads and covers.
 - While driven the HUD is hidden, streaming focus follows the camera and the

@@ -18,6 +18,7 @@
 #include "main.h"
 #include "natives.h"
 #include "plugins/gta5/camera_math.h"
+#include "plugins/gta5/depth/scan.h"
 #include "plugins/gta5/gameplay_api.h"
 #include "plugins/gta5/pose_feed.h"
 #include "plugins/gta5/scripted_camera.h"
@@ -51,13 +52,14 @@ struct Session {
   multiverse::gta5::PoseFeed feed;
   multiverse::gta5::ScriptedCamera camera;
   multiverse::gta5::Visit visit;
+  multiverse::gta5::DepthScan depth;
   bridge::CrossingWatch entries{0};
   std::uint32_t returns = 0;
   ULONGLONG reported_ms = 0;
 };
 
 void Frame(Session& session, bool is_enabled) {
-  auto& [feed, camera, visit, entries, returns, reported_ms] = session;
+  auto& [feed, camera, visit, depth, entries, returns, reported_ms] = session;
   const ULONGLONG now_ms = GetTickCount64();
   const bool is_report_due = now_ms - reported_ms >= kReportMilliseconds;
   if (is_report_due) {
@@ -81,6 +83,7 @@ void Frame(Session& session, bool is_enabled) {
   if (shot) {
     camera.Drive(*shot);
     DrawStamp(pose->frame_id);
+    depth.Step(*pose);
   } else {
     camera.Release();
   }
