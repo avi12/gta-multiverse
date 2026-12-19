@@ -15,9 +15,12 @@ public static class Dialogs {
   static string Text(IntPtr h) { var s = new StringBuilder(2000); IntPtr r; SendMessageTimeout(h, 0x0D, (IntPtr)2000, s, 2, 500, out r); return s.ToString(); }
   // The words of every standard dialog box the process shows.
   public static List<string> Of(int wanted) {
+    // Windows' own "Bad Image" and "Application Error" boxes belong to csrss,
+    // so those are matched by title.
     var found = new List<string>();
     EnumWindows((h, l) => { uint pid; GetWindowThreadProcessId(h, out pid); var name = new StringBuilder(64); GetClassName(h, name, 64);
-      if (pid == wanted && name.ToString() == "#32770") { var words = Text(h) + ":"; EnumChildWindows(h, (c, x) => { words += " " + Text(c); return true; }, IntPtr.Zero); found.Add(words); }
+      bool isSystem = System.Text.RegularExpressions.Regex.IsMatch(Text(h), " - (Bad Image|Application Error|System Error|Entry Point Not Found|Ordinal Not Found)$");
+      if ((pid == wanted || isSystem) && name.ToString() == "#32770") { var words = Text(h) + ":"; EnumChildWindows(h, (c, x) => { words += " " + Text(c); return true; }, IntPtr.Zero); found.Add(words); }
       return true; }, IntPtr.Zero);
     return found;
   }
