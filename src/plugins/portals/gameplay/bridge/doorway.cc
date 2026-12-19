@@ -86,7 +86,9 @@ bool BridgeDoorway::Connect() {
 
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
-  requests_[++frame_id_ % kRequestCount] = {frame_id_, view};
+  // Counted first: in `a[++id] = {id}` the right side is read before the count.
+  ++frame_id_;
+  requests_[frame_id_ % kRequestCount] = {frame_id_, view};
   LARGE_INTEGER ticks = {};
   QueryPerformanceCounter(&ticks);
   const portal::Portal here = {.host = door_};
@@ -125,7 +127,10 @@ bool BridgeDoorway::Upload(IDirect3DDevice9* device, std::uint32_t slot) {
       !transfer_ || info.width != width_ || info.height != height_;
   if (is_resized) {
     auto transfer = std::make_unique<bridge::D3d9Transfer>();
-    if (FAILED(transfer->Create(device, info.width, info.height))) {
+    const HRESULT created = transfer->Create(device, info.width, info.height);
+    if (FAILED(created)) {
+      core::Log("bridge: no %ux%u texture, %08lx", info.width, info.height,
+                created);
       return false;
     }
     transfer_ = std::move(transfer);
@@ -134,7 +139,13 @@ bool BridgeDoorway::Upload(IDirect3DDevice9* device, std::uint32_t slot) {
     picture_time_ = 0;  // The new texture holds nothing yet.
   }
   if (FAILED(transfer_->Upload(region_->Pixels(bridge::Side::kPeer, slot)))) {
+    core::Log("bridge: cannot upload a picture");
     return false;
+  }
+  const bool is_first = picture_time_ == 0;
+  if (is_first) {
+    core::Log("bridge: %ux%u pictures, doorway at %.1f %.1f %.1f", info.width,
+              info.height, door_.floor.x, door_.floor.y, door_.floor.z);
   }
   picture_id_ = info.frame_id;
   picture_view_ = request.view;
