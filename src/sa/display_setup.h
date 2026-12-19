@@ -10,12 +10,12 @@ namespace multiverse::sa {
 struct DisplayOptions {
   // Use RenderWare's windowed video mode instead of the saved (or 800x600)
   // fullscreen mode.
-  bool windowed = true;
+  bool is_windowed = true;
   // Never show the "Device Selection" dialog (multi-adapter machines).
   // Implied by `windowed`.
-  bool skip_device_dialog = true;
+  bool should_skip_device_dialog = true;
   // Do not open the pause menu when another window takes focus.
-  bool keep_running_unfocused = true;
+  bool should_keep_running_unfocused = true;
 };
 
 // Must run before WinMain. Returns false if any patch was skipped.

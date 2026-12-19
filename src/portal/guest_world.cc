@@ -3,6 +3,7 @@
 #include <string>
 
 #include "core/log.h"
+#include "core/memory.h"
 
 namespace multiverse::portal {
 namespace {
@@ -21,15 +22,17 @@ class ScopedHostState {
     device_->SetRenderTarget(0, color_);
     device_->SetDepthStencilSurface(depth_);
     state_->Apply();
-    if (color_ != nullptr) {
+    if (color_) {
       color_->Release();
     }
-    if (depth_ != nullptr) {
+    if (depth_) {
       depth_->Release();
     }
   }
   ScopedHostState(const ScopedHostState&) = delete;
   ScopedHostState& operator=(const ScopedHostState&) = delete;
+  ScopedHostState(ScopedHostState&&) = delete;
+  ScopedHostState& operator=(ScopedHostState&&) = delete;
 
  private:
   IDirect3DDevice9* device_;
@@ -54,20 +57,22 @@ bool Guarded(Call call) {
 bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
   const HMODULE module =
       LoadLibraryExW(engine.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-  if (module == nullptr) {
+  if (!module) {
     core::Log("guest: cannot load %ls (error %lu)", engine.c_str(),
               GetLastError());
     return false;
   }
   const auto find = [module](auto& function, const char* name) {
-    function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(
+    function = core::FunctionFrom<std::remove_reference_t<decltype(function)>>(
         GetProcAddress(module, name));
     return function != nullptr;
   };
-  if (!find(exports_.init, "MultiverseEngine_Init") ||
-      !find(exports_.step, "MultiverseEngine_Step") ||
-      !find(exports_.is_ready, "MultiverseEngine_IsReady") ||
-      !find(exports_.shutdown, "MultiverseEngine_Shutdown")) {
+  const bool is_missing_exports =
+      !find(exports_.init, "MultiverseEngineInit") ||
+      !find(exports_.step, "MultiverseEngineStep") ||
+      !find(exports_.is_ready, "MultiverseEngineIsReady") ||
+      !find(exports_.shutdown, "MultiverseEngineShutdown");
+  if (is_missing_exports) {
     core::Log("guest: %ls lacks the engine exports", engine.c_str());
     return false;
   }
@@ -79,7 +84,7 @@ bool GuestWorld::CreateResources() {
   if (FAILED(device_->GetRenderTarget(0, &host_color))) {
     return false;
   }
-  D3DSURFACE_DESC desc = {};
+  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   host_color->GetDesc(&desc);
   host_color->Release();
   width_ = desc.Width;
@@ -94,13 +99,13 @@ bool GuestWorld::CreateResources() {
 }
 
 void GuestWorld::ReleaseResources() {
-  if (host_state_ != nullptr) {
+  if (host_state_) {
     host_state_->Release();
   }
-  if (depth_ != nullptr) {
+  if (depth_) {
     depth_->Release();
   }
-  if (target_ != nullptr) {
+  if (target_) {
     target_->Release();
   }
   host_state_ = nullptr;
@@ -110,75 +115,76 @@ void GuestWorld::ReleaseResources() {
 
 bool GuestWorld::Start(const GuestPaths& paths, HWND window,
                        IDirect3DDevice9* device) {
-  if (running_) {
+  if (is_running_) {
     return true;
   }
   device_ = device;
-  if (!LoadEngine(paths.engine) || !CreateResources()) {
+  const bool is_setup_failed = !LoadEngine(paths.engine) || !CreateResources();
+  if (is_setup_failed) {
     core::Log("guest: could not set up %ls", paths.engine.c_str());
     ReleaseResources();
     return false;
   }
-  const std::string game_dir = paths.game_dir.string();
+  const std::string game_directory = paths.game_directory.string();
   const std::string log = paths.log.string();
-  multiverse::InitParams params = {};
-  params.api_version = multiverse::kEngineApiVersion;
-  params.window = window;
-  params.device = device_;
-  params.game_dir = game_dir.c_str();
-  params.log_path = log.c_str();
-  params.target = target_;
-  params.depth = depth_;
-  params.width = width_;
-  params.height = height_;
+  multiverse::InitParams init = {};
+  init.api_version = multiverse::kEngineApiVersion;
+  init.window = window;
+  init.device = device_;
+  init.game_directory = game_directory.c_str();
+  init.log_path = log.c_str();
+  init.target = target_;
+  init.depth = depth_;
+  init.width = width_;
+  init.height = height_;
   {
     const ScopedHostState host(device_, host_state_);
-    running_ = Guarded([&] {
-      return exports_.init(&params);
+    is_running_ = Guarded([&] {
+      return exports_.init(&init);
     });
   }
   core::Log("guest: %ls %s", paths.engine.c_str(),
-            running_ ? "started" : "failed to start");
-  if (!running_) {
+            is_running_ ? "started" : "failed to start");
+  if (!is_running_) {
     ReleaseResources();
   }
-  return running_;
+  return is_running_;
 }
 
 void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
                       float audio_gain) {
-  if (!running_) {
+  if (!is_running_) {
     return;
   }
-  multiverse::StepParams params = {};
-  params.dt_seconds = dt_seconds;
-  params.target = target_;
-  params.depth = depth_;
-  params.camera = &camera;
-  params.audio_gain = audio_gain;
+  multiverse::StepParams step = {};
+  step.dt_seconds = dt_seconds;
+  step.target = target_;
+  step.depth = depth_;
+  step.camera = &camera;
+  step.audio_gain = audio_gain;
   const ScopedHostState host(device_, host_state_);
   if (!Guarded([&] {
-        return exports_.step(&params);
+        return exports_.step(&step);
       })) {
     // Its state is unknown after a fault, so it is never called again.
-    running_ = false;
+    is_running_ = false;
     core::Log("guest: step failed; portal closed");
   }
 }
 
 bool GuestWorld::IsReady(multiverse::PlayerState* player) const {
-  return running_ && exports_.is_ready(player);
+  return is_running_ && exports_.is_ready(player);
 }
 
 void GuestWorld::Stop() {
-  if (running_) {
+  if (is_running_) {
     const ScopedHostState host(device_, host_state_);
     Guarded([&] {
       exports_.shutdown();
       return true;
     });
-    running_ = false;
+    is_running_ = false;
   }
   ReleaseResources();
 }

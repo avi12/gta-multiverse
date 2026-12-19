@@ -15,11 +15,12 @@ constexpr SHORT kKeyDown = static_cast<SHORT>(0x8000);
 
 int trigger_key = 0;
 std::vector<int> cleared_keys;
-bool trigger_was_down = false;
+bool is_trigger_held = false;
 
 void ClearOnTriggerEdge() {
-  const bool down = (GetKeyState(trigger_key) & kKeyDown) != 0;
-  if (down && !trigger_was_down) {
+  const bool is_down = (GetKeyState(trigger_key) & kKeyDown) != 0;
+  const bool is_new_press = is_down && !is_trigger_held;
+  if (is_new_press) {
     // The result is the stale press being consumed; drop it.
     for (const int key : cleared_keys) {
       GetAsyncKeyState(key);
@@ -27,7 +28,7 @@ void ClearOnTriggerEdge() {
     core::Log("latched keys: cleared %zu keys on key 0x%02X",
               cleared_keys.size(), trigger_key);
   }
-  trigger_was_down = down;
+  is_trigger_held = is_down;
 }
 
 }  // namespace

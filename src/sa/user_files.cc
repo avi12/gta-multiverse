@@ -22,7 +22,7 @@ std::string& RedirectedFolder() {
 }
 
 char* __cdecl GetUserFilesFolder() {
-  char* buffer = reinterpret_cast<char*>(address::kUserFilesFolder);
+  char* buffer = core::FromAddress<char*>(address::kUserFilesFolder);
   std::strncpy(buffer, RedirectedFolder().c_str(),
                kUserFilesFolderCapacity - 1);
   buffer[kUserFilesFolderCapacity - 1] = '\0';
@@ -46,17 +46,19 @@ void ReclaimCallers() {
 
 bool InstallUserFilesRedirect(const std::filesystem::path& folder) {
   RedirectedFolder() = folder.string();
-  if (RedirectedFolder().size() >= kUserFilesFolderCapacity) {
+  const bool is_too_long =
+      RedirectedFolder().size() >= kUserFilesFolderCapacity;
+  if (is_too_long) {
     core::Log("user files folder path too long: %s",
               RedirectedFolder().c_str());
     return false;
   }
   core::Log("user files folder: %s", RedirectedFolder().c_str());
-  const bool function = core::ReplaceFunction(
+  const bool has_function_hook = core::ReplaceFunction(
       "user files folder", address::kGetUserFilesFolder,
       {0x83, 0xEC, 0x0C, 0x8D, 0x44, 0x24, 0x00}, &GetUserFilesFolder);
-  const bool callers = RunAfterPluginsLoaded(&ReclaimCallers);
-  return function && callers;
+  const bool has_caller_hooks = RunAfterPluginsLoaded(&ReclaimCallers);
+  return has_function_hook && has_caller_hooks;
 }
 
 }  // namespace multiverse::sa

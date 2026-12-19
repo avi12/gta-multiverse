@@ -12,7 +12,7 @@ struct Vector3 {
   float y;
   float z;
 };
-static_assert(sizeof(Vector3) == 12);
+static_assert(sizeof(Vector3) == 3 * sizeof(float));
 
 // Position of the local player (CJ).
 Vector3 PlayerPosition();

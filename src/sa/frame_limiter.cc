@@ -1,6 +1,7 @@
 #include "sa/frame_limiter.h"
 
 #include "core/log.h"
+#include "core/memory.h"
 #include "core/monitor.h"
 #include "sa/addresses.h"
 #include "sa/startup.h"
@@ -16,13 +17,15 @@ int requested_fps = kMonitorRefreshRate;
 // RsInitialise sets the cap before plugins can; set ours once it has run.
 void SetFrameCap() {
   int fps = requested_fps;
-  if (fps == kMonitorRefreshRate) {
+  const bool is_monitor_rate = fps == kMonitorRefreshRate;
+  if (is_monitor_rate) {
     fps = core::PrimaryMonitor().refresh_hz;
-    if (fps == 0) {
+    const bool is_rate_unknown = fps == 0;
+    if (is_rate_unknown) {
       fps = kFallbackFps;
     }
   }
-  *reinterpret_cast<int*>(address::kRsGlobalMaxFps) = fps;
+  *core::FromAddress<int*>(address::kRsGlobalMaxFps) = fps;
   core::Log("frame limiter: %d fps", fps);
 }
 

@@ -8,9 +8,12 @@
 #include <cstdio>
 #include <exception>
 #include <iterator>
+#include <numbers>
 #include <vector>
 
+#include "core/bitmap.h"
 #include "core/log.h"
+#include "core/memory.h"
 #include "core/patch.h"
 #include "sa/addresses.h"
 #include "sa/frame_events.h"
@@ -20,8 +23,6 @@ namespace {
 
 constexpr int kPresentVtableSlot = 17;
 constexpr char kMuted = 0;
-constexpr std::uint16_t kBitmapMagic = 0x4D42;  // "BM"
-constexpr std::uint16_t kBitsPerPixel = 32;
 constexpr DWORD kMillisecondsPerSecond = 1000;
 // How far (metres) the player may drift from the vantage point.
 constexpr float kVantageSlack = 5.0f;
@@ -29,7 +30,7 @@ constexpr DWORD kMenuOpenDelayMs = 3000;
 using SwitchScreenFn = char(__thiscall*)(void*, char);
 // Ped origin above the ground it stands on.
 constexpr float kStandingHeight = 1.0f;
-constexpr float kRadiansPerDegree = 3.14159265f / 180.0f;
+constexpr float kRadiansPerDegree = std::numbers::pi_v<float> / 180.0f;
 constexpr DWORD kHeartbeatSeconds = 10;
 
 TestHarnessOptions harness;
@@ -60,11 +61,12 @@ constexpr int kCppThrowObjectIndex = 1;
 constexpr int kCppThrowInfoIndex = 2;
 
 void LogGameReturnAddresses(const CONTEXT& context) {
-  const auto* stack = reinterpret_cast<const core::Address*>(context.Esp);
-  for (int slot = 0; slot < kStackSlotsScanned; ++slot) {
-    const core::Address value = stack[slot];
-    if (value >= kGameCodeBegin && value < kGameCodeEnd) {
-      core::Log("  stack+%03X: %08X", slot * sizeof(core::Address), value);
+  const auto* stack = core::FromAddress<const core::Address*>(context.Esp);
+  for (int i_slot = 0; i_slot < kStackSlotsScanned; ++i_slot) {
+    const core::Address value = stack[i_slot];
+    const bool is_game_code = value >= kGameCodeBegin && value < kGameCodeEnd;
+    if (is_game_code) {
+      core::Log("  stack+%03X: %08X", i_slot * sizeof(core::Address), value);
     }
   }
 }
@@ -75,34 +77,44 @@ void DescribeCodeAddress(core::Address address, wchar_t* text, size_t size) {
   wchar_t path[MAX_PATH] = L"?";
   if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(address), &module)) {
+                         core::FromAddress<LPCWSTR>(address), &module)) {
     GetModuleFileNameW(module, path, MAX_PATH);
   }
   const wchar_t* name = wcsrchr(path, L'\\');
   swprintf_s(text, size, L"%ls+%X", name != nullptr ? name + 1 : path,
-             address - reinterpret_cast<core::Address>(module));
+             address - core::AddressOf(module));
 }
 
 // Logs the call chain by following saved frame pointers (game code and
 // most plugins keep them), so the code that threw can be found.
 void LogFrameChain(const CONTEXT& context) {
   core::Address frame = context.Ebp;
-  for (int depth = 0; depth < kFramesWalked && frame != 0; ++depth) {
+  for (int i_depth = 0; i_depth < kFramesWalked && frame != 0; ++i_depth) {
     core::Address next = 0;
     core::Address return_address = 0;
     __try {
-      next = reinterpret_cast<const core::Address*>(frame)[0];
-      return_address = reinterpret_cast<const core::Address*>(frame)[1];
+      next = core::FromAddress<const core::Address*>(frame)[0];
+      return_address = core::FromAddress<const core::Address*>(frame)[1];
     } __except (EXCEPTION_EXECUTE_HANDLER) {
       return;
     }
     wchar_t where[MAX_PATH + 16];
     DescribeCodeAddress(return_address, where, std::size(where));
-    core::Log("  frame %2d: %08X %ls", depth, return_address, where);
-    if (next <= frame) {
+    core::Log("  frame %2d: %08X %ls", i_depth, return_address, where);
+    const bool is_chain_end = next <= frame;
+    if (is_chain_end) {
       return;
     }
     frame = next;
+  }
+}
+
+// The message of a thrown object, which may not be a readable std::exception.
+const char* MessageOf(const std::exception& exception) {
+  __try {
+    return exception.what();
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return "?";
   }
 }
 
@@ -112,24 +124,19 @@ void LogCppException(const EXCEPTION_RECORD& record) {
   HMODULE module = nullptr;
   GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                     reinterpret_cast<LPCWSTR>(
+                     core::FromAddress<LPCWSTR>(
                          record.ExceptionInformation[kCppThrowInfoIndex]),
                      &module);
   wchar_t name[MAX_PATH] = L"?";
-  if (module != nullptr) {
+  if (module) {
     GetModuleFileNameW(module, name, MAX_PATH);
   }
-  const auto* object = reinterpret_cast<const std::exception*>(
+  const auto* object = core::FromAddress<const std::exception*>(
       record.ExceptionInformation[kCppThrowObjectIndex]);
-  const char* message = "?";
-  __try {
-    message = object->what();
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-  }
   core::Log(
       "test harness: C++ exception thrown by %ls (first chance, may be "
       "caught): %s",
-      name, message);
+      name, MessageOf(*object));
 }
 
 // Logs access violations with the game return addresses on the stack, and
@@ -137,16 +144,20 @@ void LogCppException(const EXCEPTION_RECORD& record) {
 // traced afterwards.
 LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* info) {
   const DWORD code = info->ExceptionRecord->ExceptionCode;
-  if (code == kMsvcCppException) {
-    if (cpp_exceptions_logged++ >= kMaxLoggedExceptions) {
+  const bool is_cpp_exception = code == kMsvcCppException;
+  if (is_cpp_exception) {
+    const bool is_over_log_limit =
+        cpp_exceptions_logged++ >= kMaxLoggedExceptions;
+    if (is_over_log_limit) {
       return EXCEPTION_CONTINUE_SEARCH;
     }
     LogCppException(*info->ExceptionRecord);
     LogFrameChain(*info->ContextRecord);
     return EXCEPTION_CONTINUE_SEARCH;
   }
-  if (code != EXCEPTION_ACCESS_VIOLATION ||
-      access_violations_logged++ >= kMaxLoggedExceptions) {
+  const bool is_ignored = code != EXCEPTION_ACCESS_VIOLATION ||
+                          access_violations_logged++ >= kMaxLoggedExceptions;
+  if (is_ignored) {
     return EXCEPTION_CONTINUE_SEARCH;
   }
   const CONTEXT& context = *info->ContextRecord;
@@ -161,38 +172,10 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* info) {
 }
 
 void Mute() {
-  const void* engine = reinterpret_cast<void*>(address::kAudioEngine);
-  reinterpret_cast<SetVolumeFn>(address::kSetEffectsMasterVolume)(engine,
-                                                                  kMuted);
-  reinterpret_cast<SetVolumeFn>(address::kSetMusicMasterVolume)(engine, kMuted);
-}
-
-// Writes a top-down 32-bit BMP of an X8R8G8B8/A8R8G8B8 surface.
-void WriteBitmap(const std::filesystem::path& path, const D3DLOCKED_RECT& lock,
-                 UINT width, UINT height) {
-  std::FILE* file = _wfopen(path.c_str(), L"wb");
-  if (file == nullptr) {
-    return;
-  }
-  const DWORD row_bytes = width * (kBitsPerPixel / 8);
-  BITMAPINFOHEADER info = {};
-  info.biSize = sizeof(info);
-  info.biWidth = static_cast<LONG>(width);
-  info.biHeight = -static_cast<LONG>(height);
-  info.biPlanes = 1;
-  info.biBitCount = kBitsPerPixel;
-  info.biCompression = BI_RGB;
-  BITMAPFILEHEADER header = {};
-  header.bfType = kBitmapMagic;
-  header.bfOffBits = sizeof(header) + sizeof(info);
-  header.bfSize = header.bfOffBits + row_bytes * height;
-  std::fwrite(&header, sizeof(header), 1, file);
-  std::fwrite(&info, sizeof(info), 1, file);
-  const auto* bits = static_cast<const std::uint8_t*>(lock.pBits);
-  for (UINT row = 0; row < height; ++row) {
-    std::fwrite(bits + row * lock.Pitch, row_bytes, 1, file);
-  }
-  std::fclose(file);
+  core::FromAddress<SetVolumeFn>(address::kSetEffectsMasterVolume)(
+      core::FromAddress<void*>(address::kAudioEngine), kMuted);
+  core::FromAddress<SetVolumeFn>(address::kSetMusicMasterVolume)(
+      core::FromAddress<void*>(address::kAudioEngine), kMuted);
 }
 
 void CaptureBackBuffer(IDirect3DDevice9* device) {
@@ -201,25 +184,28 @@ void CaptureBackBuffer(IDirect3DDevice9* device) {
           device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer))) {
     return;
   }
-  D3DSURFACE_DESC desc = {};
+  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   back_buffer->GetDesc(&desc);
   IDirect3DSurface9* copy = nullptr;
-  if (SUCCEEDED(device->CreateOffscreenPlainSurface(
+  const bool has_copy =
+      SUCCEEDED(device->CreateOffscreenPlainSurface(
           desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &copy,
           nullptr)) &&
-      SUCCEEDED(device->GetRenderTargetData(back_buffer, copy))) {
+      SUCCEEDED(device->GetRenderTargetData(back_buffer, copy));
+  if (has_copy) {
     D3DLOCKED_RECT lock = {};
     if (SUCCEEDED(copy->LockRect(&lock, nullptr, D3DLOCK_READONLY))) {
       wchar_t name[32];
       swprintf_s(name, L"frame_%02d.bmp", captures_taken);
-      WriteBitmap(harness.capture_folder / name, lock, desc.Width, desc.Height);
+      core::WriteBitmap(harness.capture_folder / name,
+                        {lock.pBits, lock.Pitch, desc.Width, desc.Height});
       copy->UnlockRect();
       core::Log("test harness: captured %ls (%ux%u, format %d)", name,
                 desc.Width, desc.Height, desc.Format);
       ++captures_taken;
     }
   }
-  if (copy != nullptr) {
+  if (copy) {
     copy->Release();
   }
   back_buffer->Release();
@@ -231,19 +217,21 @@ HRESULT __stdcall PresentAndCapture(IDirect3DDevice9* device,
   // A plugin that hooked Present after us may chain back here; that inner
   // call goes straight to the first Present we replaced.
   static int depth = 0;
-  if (depth > 0) {
-    return reinterpret_cast<PresentFn>(first_present)(device, source, dest,
-                                                      window, dirty);
+  const bool is_reentrant = depth > 0;
+  if (is_reentrant) {
+    return core::FromAddress<PresentFn>(first_present)(device, source, dest,
+                                                       window, dirty);
   }
   ++depth;
   ++frames_presented;
-  if (captures_taken < harness.capture_count &&
-      GetTickCount() >= next_capture_tick) {
+  const bool is_capture_due = captures_taken < harness.capture_count &&
+                              GetTickCount() >= next_capture_tick;
+  if (is_capture_due) {
     next_capture_tick = GetTickCount() + harness.capture_interval_seconds *
                                              kMillisecondsPerSecond;
     CaptureBackBuffer(device);
   }
-  const HRESULT result = reinterpret_cast<PresentFn>(original_present)(
+  const HRESULT result = core::FromAddress<PresentFn>(original_present)(
       device, source, dest, window, dirty);
   --depth;
   return result;
@@ -252,19 +240,20 @@ HRESULT __stdcall PresentAndCapture(IDirect3DDevice9* device,
 // Hooks Present in the device's table, and again whenever a plugin
 // replaces the device or takes over the slot (WidescreenFix does).
 void KeepPresentHooked() {
-  auto* device = *reinterpret_cast<IDirect3DDevice9**>(address::kD3D9Device);
-  if (device == nullptr) {
+  auto* device = *core::FromAddress<IDirect3DDevice9**>(address::kD3D9Device);
+  if (!device) {
     return;
   }
-  auto* vtable = *reinterpret_cast<core::Address**>(device);
+  auto* vtable = *core::FromAddress<core::Address**>(core::AddressOf(device));
   core::Address& slot = vtable[kPresentVtableSlot];
-  if (slot == reinterpret_cast<core::Address>(&PresentAndCapture)) {
+  const bool is_hooked = slot == core::AddressOf(&PresentAndCapture);
+  if (is_hooked) {
     return;
   }
-  core::ReplaceImport("IDirect3DDevice9::Present",
-                      reinterpret_cast<core::Address>(&slot),
+  core::ReplaceImport("IDirect3DDevice9::Present", core::AddressOf(&slot),
                       &PresentAndCapture, &original_present);
-  if (first_present != 0) {
+  const bool has_first_present = first_present != 0;
+  if (has_first_present) {
     return;
   }
   first_present = original_present;
@@ -285,25 +274,28 @@ void LogLoadedPlugins() {
     wchar_t path[MAX_PATH] = {};
     GetModuleFileNameW(modules[i], path, MAX_PATH);
     const std::filesystem::path file(path);
-    if (_wcsicmp(file.extension().c_str(), L".asi") == 0) {
+    const bool is_plugin = _wcsicmp(file.extension().c_str(), L".asi") == 0;
+    if (is_plugin) {
       core::Log("test harness: plugin loaded: %ls", file.filename().c_str());
     }
   }
 }
 
 void HoldClock() {
-  if (harness.clock_hour < 0) {
+  const bool is_clock_free = harness.clock_hour < 0;
+  if (is_clock_free) {
     return;
   }
-  *reinterpret_cast<std::uint8_t*>(address::kClockHours) =
+  *core::FromAddress<std::uint8_t*>(address::kClockHours) =
       static_cast<std::uint8_t>(harness.clock_hour);
-  *reinterpret_cast<std::uint8_t*>(address::kClockMinutes) = 0;
+  *core::FromAddress<std::uint8_t*>(address::kClockMinutes) = 0;
 }
 
 // Puts the player on the ground at the vantage point, facing the view,
 // whenever something (the prologue skip, a fall) has moved them away.
 void HoldVantage() {
-  if (!harness.vantage || first_present == 0) {
+  const bool is_vantage_off = !harness.vantage || first_present == 0;
+  if (is_vantage_off) {
     return;
   }
   const Vector3& spot = *harness.vantage;
@@ -311,11 +303,14 @@ void HoldVantage() {
   if (const auto ground = GroundHeight(spot)) {
     goal.z = *ground + kStandingHeight;
   }
-  const Vector3 at = PlayerPosition();
-  const float dx = at.x - goal.x;
-  const float dy = at.y - goal.y;
-  const float dz = at.z - goal.z;
-  if (dx * dx + dy * dy + dz * dz < kVantageSlack * kVantageSlack) {
+  const Vector3 position = PlayerPosition();
+  const float delta_x = position.x - goal.x;
+  const float delta_y = position.y - goal.y;
+  const float delta_z = position.z - goal.z;
+  const bool is_at_vantage =
+      delta_x * delta_x + delta_y * delta_y + delta_z * delta_z <
+      kVantageSlack * kVantageSlack;
+  if (is_at_vantage) {
     return;
   }
   TeleportPlayer(goal);
@@ -326,16 +321,22 @@ void HoldVantage() {
 // the requested page, so a capture shows (and exercises) that page.
 void OpenMenuPage() {
   static int step = 0;
-  if (harness.menu_page < 0 || first_present == 0 || step > 1) {
+  const bool is_menu_done =
+      harness.menu_page < 0 || first_present == 0 || step > 1;
+  if (is_menu_done) {
     return;
   }
-  if (step == 0 && GetTickCount() - first_present_tick >= kMenuOpenDelayMs) {
-    *reinterpret_cast<bool*>(address::kMenuStartUpRequested) = true;
+  const bool is_menu_ready =
+      step == 1 && *core::FromAddress<bool*>(address::kMenuActive);
+  const bool is_open_due =
+      step == 0 && GetTickCount() - first_present_tick >= kMenuOpenDelayMs;
+  if (is_open_due) {
+    *core::FromAddress<bool*>(address::kMenuStartUpRequested) = true;
     step = 1;
     core::Log("test harness: opening the pause menu");
-  } else if (step == 1 && *reinterpret_cast<bool*>(address::kMenuActive)) {
-    reinterpret_cast<SwitchScreenFn>(address::kMenuSwitchToNewScreen)(
-        reinterpret_cast<void*>(address::kFrontEndMenuManager),
+  } else if (is_menu_ready) {
+    core::FromAddress<SwitchScreenFn>(address::kMenuSwitchToNewScreen)(
+        core::FromAddress<void*>(address::kFrontEndMenuManager),
         static_cast<char>(harness.menu_page));
     step = 2;
     core::Log("test harness: menu page %d", harness.menu_page);
@@ -347,10 +348,12 @@ void OpenMenuPage() {
 void LogHeartbeat() {
   ++frames_processed;
   const DWORD now = GetTickCount();
-  if (now < next_heartbeat_tick) {
+  const bool is_too_soon = now < next_heartbeat_tick;
+  if (is_too_soon) {
     return;
   }
-  if (next_heartbeat_tick != 0) {
+  const bool has_previous_heartbeat = next_heartbeat_tick != 0;
+  if (has_previous_heartbeat) {
     core::Log("test harness: heartbeat: %d frames processed, %d presented",
               frames_processed, frames_presented);
   }
@@ -360,9 +363,9 @@ void LogHeartbeat() {
 }
 
 void OnFrame() {
-  static bool plugins_logged = false;
-  if (!plugins_logged) {
-    plugins_logged = true;
+  static bool has_logged_plugins = false;
+  if (!has_logged_plugins) {
+    has_logged_plugins = true;
     LogLoadedPlugins();
   }
   LogHeartbeat();

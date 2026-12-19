@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "core/memory.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {
@@ -19,7 +20,7 @@ using FindGroundZFn = float(__cdecl*)(float, float, float, bool*, void**);
 using CameraBehindFn = void(__thiscall*)(void*);
 
 void* LocalPlayer() {
-  return reinterpret_cast<FindPlayerPedFn>(address::kFindPlayerPed)(
+  return core::FromAddress<FindPlayerPedFn>(address::kFindPlayerPed)(
       kLocalPlayer);
 }
 
@@ -27,59 +28,60 @@ void* LocalPlayer() {
 
 Vector3 PlayerPosition() {
   Vector3 position{};
-  reinterpret_cast<FindPlayerCoorsFn>(address::kFindPlayerCoors)(&position,
-                                                                 kLocalPlayer);
+  core::FromAddress<FindPlayerCoorsFn>(address::kFindPlayerCoors)(&position,
+                                                                  kLocalPlayer);
   return position;
 }
 
 float PlayerHeading() {
   const auto* player = static_cast<const char*>(LocalPlayer());
-  if (player == nullptr) {
+  if (!player) {
     return 0.0f;
   }
-  return *reinterpret_cast<const float*>(player +
-                                         address::kPedHeadingCurrentOffset);
+  return *core::FromAddress<const float*>(core::AddressOf(player) +
+                                          address::kPedHeadingCurrentOffset);
 }
 
 bool TeleportPlayer(const Vector3& position) {
   void* player = LocalPlayer();
-  if (player == nullptr) {
+  if (!player) {
     return false;
   }
-  auto* vtable = *reinterpret_cast<TeleportFn**>(player);
+  auto* vtable = *static_cast<TeleportFn**>(player);
   vtable[address::kEntityTeleportVtableSlot](player, position, false);
   return true;
 }
 
 bool TurnPlayer(float radians) {
   auto* player = static_cast<std::uint8_t*>(LocalPlayer());
-  if (player == nullptr) {
+  if (!player) {
     return false;
   }
-  reinterpret_cast<SetHeadingFn>(address::kPlaceableSetHeading)(player,
-                                                                radians);
-  *reinterpret_cast<float*>(player + address::kPedHeadingCurrentOffset) =
-      radians;
-  *reinterpret_cast<float*>(player + address::kPedHeadingGoalOffset) = radians;
-  reinterpret_cast<CameraBehindFn>(address::kCameraBehindPlayer)(
-      reinterpret_cast<void*>(address::kTheCamera));
+  core::FromAddress<SetHeadingFn>(address::kPlaceableSetHeading)(player,
+                                                                 radians);
+  *core::FromAddress<float*>(core::AddressOf(player) +
+                             address::kPedHeadingCurrentOffset) = radians;
+  *core::FromAddress<float*>(core::AddressOf(player) +
+                             address::kPedHeadingGoalOffset) = radians;
+  core::FromAddress<CameraBehindFn>(address::kCameraBehindPlayer)(
+      core::FromAddress<void*>(address::kTheCamera));
   return true;
 }
 
 std::optional<float> GroundHeight(const Vector3& position) {
-  bool found = false;
+  bool is_found = false;
   const float height =
-      reinterpret_cast<FindGroundZFn>(address::kFindGroundZFor3DCoord)(
-          position.x, position.y, position.z, &found, nullptr);
-  if (!found) {
+      core::FromAddress<FindGroundZFn>(address::kFindGroundZFor3DCoord)(
+          position.x, position.y, position.z, &is_found, nullptr);
+  if (!is_found) {
     return std::nullopt;
   }
   return height;
 }
 
 void FadeIn(float seconds) {
-  reinterpret_cast<CameraFadeFn>(address::kCameraFade)(
-      reinterpret_cast<void*>(address::kTheCamera), seconds, kFadeInDirection);
+  core::FromAddress<CameraFadeFn>(address::kCameraFade)(
+      core::FromAddress<void*>(address::kTheCamera), seconds, kFadeInDirection);
 }
 
 }  // namespace multiverse::sa

@@ -77,7 +77,7 @@
           "cppcoreguidelines-avoid-non-const-global-variables": "gMultiverseStepMs is a global the engine patches define, and the guest sets it"
         },
         "options": {
-          "readability-identifier-naming.FunctionIgnoredRegexp": "^(setExternalDevice|setExternalTarget|resyncExternalDevice|releaseExternalVideoMemory|restoreExternalVideoMemory|_InputTranslateKey)$",
+          "readability-identifier-naming.FunctionIgnoredRegexp": "^(setExternalDevice|setExternalTarget|resyncExternalDevice|releaseExternalVideoMemory|restoreExternalVideoMemory)$",
           "readability-identifier-naming.GlobalVariableIgnoredRegexp": "^(__.*|gMultiverseStepMs)$"
         },
         "optionReasons": {

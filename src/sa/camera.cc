@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "core/memory.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {
@@ -18,7 +19,7 @@ constexpr std::uintptr_t kPositionInFrame = 0x80;
 
 template <typename Value>
 Value Read(std::uintptr_t address) {
-  return *reinterpret_cast<const Value*>(address);
+  return *core::FromAddress<const Value*>(address);
 }
 
 }  // namespace
@@ -26,11 +27,13 @@ Value Read(std::uintptr_t address) {
 std::optional<CameraState> ActiveCamera() {
   const auto camera =
       Read<std::uintptr_t>(address::kTheCamera + kRwCameraInCamera);
-  if (camera == 0) {
+  const bool is_camera_missing = camera == 0;
+  if (is_camera_missing) {
     return std::nullopt;
   }
   const auto frame = Read<std::uintptr_t>(camera + kFrameInRwCamera);
-  if (frame == 0) {
+  const bool is_frame_missing = frame == 0;
+  if (is_frame_missing) {
     return std::nullopt;
   }
   return CameraState{Read<Vector3>(frame + kPositionInFrame),

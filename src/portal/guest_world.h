@@ -14,8 +14,8 @@
 namespace multiverse::portal {
 
 struct GuestPaths {
-  std::filesystem::path engine;    // The guest DLL.
-  std::filesystem::path game_dir;  // That game's install folder.
+  std::filesystem::path engine;          // The guest DLL.
+  std::filesystem::path game_directory;  // That game's install folder.
   std::filesystem::path log;
 };
 
@@ -24,6 +24,9 @@ class GuestWorld {
   GuestWorld() = default;
   GuestWorld(const GuestWorld&) = delete;
   GuestWorld& operator=(const GuestWorld&) = delete;
+  GuestWorld(GuestWorld&&) = delete;
+  GuestWorld& operator=(GuestWorld&&) = delete;
+  ~GuestWorld() = default;
 
   // Boots the guest with a target the size of the current render target.
   // Blocks while the world loads. Returns false and logs why on failure.
@@ -37,22 +40,22 @@ class GuestWorld {
   // before the host resets its device.
   void Stop();
 
-  [[nodiscard]] bool running() const {
-    return running_;
+  [[nodiscard]] bool IsRunning() const {
+    return is_running_;
   }
   // True once the guest's player is in control; `player` receives them.
   bool IsReady(multiverse::PlayerState* player) const;
   // The last rendered frame.
-  [[nodiscard]] IDirect3DTexture9* target() const {
+  [[nodiscard]] IDirect3DTexture9* Target() const {
     return target_;
   }
 
  private:
   struct Exports {
-    decltype(&::MultiverseEngine_Init) init;
-    decltype(&::MultiverseEngine_Step) step;
-    decltype(&::MultiverseEngine_IsReady) is_ready;
-    decltype(&::MultiverseEngine_Shutdown) shutdown;
+    decltype(&::MultiverseEngineInit) init;
+    decltype(&::MultiverseEngineStep) step;
+    decltype(&::MultiverseEngineIsReady) is_ready;
+    decltype(&::MultiverseEngineShutdown) shutdown;
   };
 
   bool LoadEngine(const std::filesystem::path& engine);
@@ -66,7 +69,7 @@ class GuestWorld {
   IDirect3DStateBlock9* host_state_ = nullptr;
   UINT width_ = 0;
   UINT height_ = 0;
-  bool running_ = false;
+  bool is_running_ = false;
 };
 
 }  // namespace multiverse::portal

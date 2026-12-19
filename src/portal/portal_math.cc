@@ -11,25 +11,29 @@ constexpr float kDegreesPerRadian = 57.29577951f;
 // screen and widen it themselves.
 constexpr float kGuestReferenceAspect = 4.0f / 3.0f;
 constexpr float kMinimumNearClip = 0.3f;
+constexpr float kHalf = 0.5f;
+// Turns the tangent of half a field of view into the whole angle.
+constexpr float kDegreesPerHalfAngleRadian = 2.0f * kDegreesPerRadian;
 
-Vector3 Subtract(const Vector3& a, const Vector3& b) {
-  return {a.x - b.x, a.y - b.y, a.z - b.z};
+Vector3 Subtract(const Vector3& lhs, const Vector3& rhs) {
+  return {lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z};
 }
 
-float Dot(const Vector3& a, const Vector3& b) {
-  return a.x * b.x + a.y * b.y + a.z * b.z;
+float Dot(const Vector3& lhs, const Vector3& rhs) {
+  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 }
 
-Vector3 Turn(const Vector3& v, float radians) {
+Vector3 Turn(const Vector3& vector, float radians) {
   const float cos = std::cos(radians);
   const float sin = std::sin(radians);
-  return {v.x * cos - v.y * sin, v.x * sin + v.y * cos, v.z};
+  return {vector.x * cos - vector.y * sin, vector.x * sin + vector.y * cos,
+          vector.z};
 }
 
-void Store(const Vector3& v, float* out) {
-  out[0] = v.x;
-  out[1] = v.y;
-  out[2] = v.z;
+void Store(const Vector3& vector, float* out) {
+  out[0] = vector.x;
+  out[1] = vector.y;
+  out[2] = vector.z;
 }
 
 }  // namespace
@@ -51,10 +55,10 @@ std::array<Vector3, 4> Corners(const Portal& portal) {
   const Vector3 forward = Facing(portal.host.heading);
   const Vector3 right = {forward.y, -forward.x, 0.0f};
   const Vector3& floor = portal.host.floor;
-  const float half = portal.width / 2.0f;
-  const auto corner = [&](float side, float up) {
+  const float half = portal.width * kHalf;
+  const auto corner = [&](float side, float rise) {
     return Vector3{floor.x + right.x * side, floor.y + right.y * side,
-                   floor.z + up};
+                   floor.z + rise};
   };
   return {corner(-half, 0.0f), corner(-half, portal.height), corner(half, 0.0f),
           corner(half, portal.height)};
@@ -82,16 +86,16 @@ multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view) {
   Store(Turn(view.forward, turn), camera.forward);
   Store(Turn(view.up, turn), camera.up);
   camera.fov_degrees =
-      2.0f * kDegreesPerRadian *
+      kDegreesPerHalfAngleRadian *
       std::atan(view.tan_half_vertical_fov * kGuestReferenceAspect);
 
   // Depth of the nearest corner: everything closer lies before the doorway.
   float nearest = 0.0f;
-  bool first = true;
+  bool is_first = true;
   for (const Vector3& corner : Corners(portal)) {
     const float depth = Dot(Subtract(corner, view.position), view.forward);
-    nearest = first ? depth : std::min(nearest, depth);
-    first = false;
+    nearest = is_first ? depth : std::min(nearest, depth);
+    is_first = false;
   }
   camera.near_clip = std::max(nearest, kMinimumNearClip);
   camera.enabled = 1;

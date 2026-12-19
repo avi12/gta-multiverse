@@ -22,6 +22,7 @@ target_include_directories(plugin_sdk_injector SYSTEM INTERFACE
 
 # Engine-agnostic helpers shared by every game module.
 add_library(multiverse_core STATIC
+  src/core/bitmap.cc
   src/core/log.cc
   src/core/monitor.cc
   src/core/paths.cc
@@ -45,8 +46,11 @@ target_link_libraries(portal_preview PRIVATE multiverse_portal)
 
 # The off-process driver for in-game tests. tools/test_host/build.cmd builds it
 # on demand; the target keeps it in the compile database that lint reads.
-add_executable(test_host EXCLUDE_FROM_ALL tools/test_host/test_host.cc)
-target_include_directories(test_host PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_executable(test_host EXCLUDE_FROM_ALL tools/test_host/test_host.cc
+               tools/test_host/crash_report.cc
+               src/core/bitmap.cc)
+target_include_directories(test_host PRIVATE ${PROJECT_SOURCE_DIR}/src
+                                             ${PROJECT_SOURCE_DIR}/tools)
 target_link_libraries(test_host PRIVATE d3d9 dbghelp)
 
 # San Andreas 1.0 US engine integration.

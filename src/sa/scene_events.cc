@@ -11,7 +11,7 @@ core::Address original_render_scene = 0;
 SceneCallback after_world = nullptr;
 
 void __cdecl RenderScene() {
-  reinterpret_cast<RenderSceneFn>(original_render_scene)();
+  core::FromAddress<RenderSceneFn>(original_render_scene)();
   after_world();
 }
 

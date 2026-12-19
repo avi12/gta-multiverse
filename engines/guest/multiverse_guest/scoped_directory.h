@@ -14,11 +14,11 @@ namespace multiverse_guest {
 class ScopedDirectory {
  public:
   explicit ScopedDirectory(const char* directory) {
-    restore_ = GetCurrentDirectoryA(MAX_PATH, previous_) != 0 &&
-               SetCurrentDirectoryA(directory) != 0;
+    should_restore_ = GetCurrentDirectoryA(MAX_PATH, previous_) != 0 &&
+                      SetCurrentDirectoryA(directory) != 0;
   }
   ~ScopedDirectory() {
-    if (restore_) {
+    if (should_restore_) {
       SetCurrentDirectoryA(previous_);
     }
   }
@@ -27,7 +27,7 @@ class ScopedDirectory {
 
  private:
   char previous_[MAX_PATH];
-  bool restore_;
+  bool should_restore_;
 };
 
 }  // namespace multiverse_guest

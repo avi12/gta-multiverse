@@ -17,19 +17,23 @@ constexpr std::uint32_t kMovieStateHandlers[] = {0x748AF2, 0x748B17, 0x748BC9,
                                                  0x748B17};
 static_assert(std::size(kMovieStateHandlers) ==
               kLastMovieState - kFirstMovieState + 1);
+// `mov byte [FrontEndMenuManager + m_bStartUpFrontEndRequested], 1` (disasm).
+constexpr std::initializer_list<std::uint8_t> kRequestStartUpInstruction = {
+    0xC6, 0x05, 0x7B, 0x67, 0xBA, 0x00, 0x01};
 
 }  // namespace
 
 bool SkipMovies() {
-  bool ok = true;
-  for (int state = kFirstMovieState; state <= kLastMovieState; ++state) {
+  bool is_patched = true;
+  for (int i_state = kFirstMovieState; i_state <= kLastMovieState; ++i_state) {
     const core::Address entry =
-        address::kGameStateJumpTable + state * sizeof(std::uint32_t);
-    ok &= core::PatchDword("skip movie state", entry,
-                           kMovieStateHandlers[state - kFirstMovieState],
-                           address::kGameStateInitOnceCase);
+        address::kGameStateJumpTable + i_state * sizeof(std::uint32_t);
+    is_patched &=
+        core::PatchDword("skip movie state", entry,
+                         kMovieStateHandlers[i_state - kFirstMovieState],
+                         address::kGameStateInitOnceCase);
   }
-  return ok;
+  return is_patched;
 }
 
 // Without the start-up request the menu never opens, so the state machine
@@ -37,7 +41,7 @@ bool SkipMovies() {
 bool SkipMainMenu() {
   constexpr std::uint8_t kNop = 0x90;
   return core::PatchBytes("skip main menu", address::kRequestStartUpFrontEnd,
-                          {0xC6, 0x05, 0x7B, 0x67, 0xBA, 0x00, 0x01},
+                          kRequestStartUpInstruction,
                           {kNop, kNop, kNop, kNop, kNop, kNop, kNop});
 }
 

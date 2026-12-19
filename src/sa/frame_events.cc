@@ -17,7 +17,7 @@ std::vector<FrameCallback>& Callbacks() {
 }
 
 void __cdecl ProcessFrame() {
-  reinterpret_cast<GameProcessFn>(original_game_process)();
+  core::FromAddress<GameProcessFn>(original_game_process)();
   for (FrameCallback callback : Callbacks()) {
     callback();
   }
@@ -26,9 +26,11 @@ void __cdecl ProcessFrame() {
 }  // namespace
 
 bool RunEveryFrame(FrameCallback callback) {
-  if (original_game_process == 0 &&
+  const bool is_hook_failed =
+      original_game_process == 0 &&
       !core::RedirectCall("frame", address::kGameProcessCall, &ProcessFrame,
-                          &original_game_process)) {
+                          &original_game_process);
+  if (is_hook_failed) {
     return false;
   }
   Callbacks().push_back(callback);

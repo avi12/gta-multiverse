@@ -13,21 +13,21 @@
 namespace multiverse::quickstart {
 
 struct Options {
-  bool redirect_user_files = true;
+  bool should_redirect_user_files = true;
   sa::DisplayOptions display;
   // Windowed mode only: borderless over the primary monitor (or framed),
   // never taking the cursor while another window is in front.
-  bool manage_window = true;
+  bool should_manage_window = true;
   sa::WindowOptions window;
-  bool skip_movies = true;
-  bool skip_main_menu = true;
-  bool skip_prologue = true;
+  bool should_skip_movies = true;
+  bool should_skip_main_menu = true;
+  bool should_skip_prologue = true;
   // Frame cap; sa::kMonitorRefreshRate (-1) = the monitor's refresh rate,
   // 0 = the game's own behaviour.
   int frame_limit = sa::kMonitorRefreshRate;
   // Forget stale Esc/Enter/... presses when VC3inSA's picker key goes down,
   // so the picker does not close the moment it opens.
-  bool clear_keys_for_picker = true;
+  bool should_clear_keys_for_picker = true;
 };
 
 // Reads `ini` ([Quickstart] section); missing keys keep their defaults.

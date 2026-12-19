@@ -11,8 +11,6 @@
 
 #include "multiverse_guest/guest_input.h"
 
-BOOL _InputTranslateKey(RsKeyCodes* rs, UINT flag, UINT key);
-
 namespace multiverse_guest {
 namespace {
 
@@ -30,8 +28,8 @@ InputState& State() {
   return state;
 }
 
-bool IsExtendedKey(UINT vk) {
-  switch (vk) {
+bool IsExtendedKey(UINT virtual_key) {
+  switch (virtual_key) {
     case VK_INSERT:
     case VK_DELETE:
     case VK_HOME:
@@ -54,8 +52,8 @@ bool IsExtendedKey(UINT vk) {
 
 // The generic VK_SHIFT/VK_CONTROL/VK_MENU slots duplicate the side-specific
 // ones, so only the side-specific keys are sent.
-bool Translate(UINT vk, RsKeyCodes* code) {
-  switch (vk) {
+bool Translate(UINT virtual_key, RsKeyCodes* code) {
+  switch (virtual_key) {
     case VK_SHIFT:
     case VK_CONTROL:
     case VK_MENU:
@@ -68,24 +66,25 @@ bool Translate(UINT vk, RsKeyCodes* code) {
       return true;
     case VK_LCONTROL:
     case VK_RCONTROL:
-      vk = VK_CONTROL;
+      virtual_key = VK_CONTROL;
       break;
     case VK_LMENU:
     case VK_RMENU:
-      vk = VK_MENU;
+      virtual_key = VK_MENU;
       break;
     default:
       break;
   }
-  UINT scan = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
-  UINT flag = (scan << 16) | (IsExtendedKey(vk) ? kExtendedKeyFlag : 0);
-  return _InputTranslateKey(code, flag, vk) != FALSE;
+  const UINT scan = MapVirtualKeyA(virtual_key, MAPVK_VK_TO_VSC);
+  const UINT flag =
+      (scan << 16) | (IsExtendedKey(virtual_key) ? kExtendedKeyFlag : 0);
+  return _InputTranslateKey(code, flag, virtual_key) != FALSE;
 }
 
-void SendKey(UINT vk, bool down) {
+void SendKey(UINT virtual_key, bool is_down) {
   RsKeyCodes code = rsNULL;
-  if (Translate(vk, &code)) {
-    RsKeyboardEventHandler(down ? rsKEYDOWN : rsKEYUP, &code);
+  if (Translate(virtual_key, &code)) {
+    RsKeyboardEventHandler(is_down ? rsKEYDOWN : rsKEYUP, &code);
   }
 }
 
@@ -93,16 +92,17 @@ void SendKey(UINT vk, bool down) {
 
 void ApplyInputFrame(const multiverse::InputFrame* input) {
   InputState& state = State();
-  const bool focused = input != nullptr && input->has_focus != 0;
-  for (int vk = 1; vk < multiverse::kKeyCount; ++vk) {
-    const uint8_t down = focused && input->key_down[vk] != 0 ? 1 : 0;
-    if (down != state.held[vk]) {
-      state.held[vk] = down;
-      SendKey(static_cast<UINT>(vk), down != 0);
+  const bool has_focus = input != nullptr && input->has_focus != 0;
+  for (int i_key = 1; i_key < multiverse::kKeyCount; ++i_key) {
+    const uint8_t down = has_focus && input->key_down[i_key] != 0 ? 1 : 0;
+    const bool has_changed = down != state.held[i_key];
+    if (has_changed) {
+      state.held[i_key] = down;
+      SendKey(static_cast<UINT>(i_key), down != 0);
     }
   }
-  state.has_frame = focused;
-  if (focused) {
+  state.has_frame = has_focus;
+  if (has_focus) {
     state.frame = *input;
   }
 }

@@ -8,9 +8,9 @@
 #include <cstdint>
 #include <initializer_list>
 
-namespace multiverse::core {
+#include "core/memory.h"
 
-using Address = std::uintptr_t;
+namespace multiverse::core {
 
 // True when the bytes at `address` equal `expected`.
 bool BytesMatch(Address address, std::initializer_list<std::uint8_t> expected);

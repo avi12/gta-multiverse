@@ -6,6 +6,10 @@ namespace multiverse::portal {
 namespace {
 
 constexpr DWORD kStencilMark = 1;
+constexpr DWORD kStencilAllBits = 0xFF;
+constexpr DWORD kAllColorChannels =
+    D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
+    D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA;
 
 struct ScreenVertex {
   float x, y, z, rhw;
@@ -33,7 +37,7 @@ void MarkDoorway(IDirect3DDevice9* device, const Portal& portal) {
 
 // Copies the guest frame, pixel for pixel, onto the marked part.
 void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
-  D3DSURFACE_DESC desc = {};
+  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   guest_frame->GetLevelDesc(0, &desc);
   // Direct3D 9 puts pixel centres half a pixel off the texel centres.
   const float right = static_cast<float>(desc.Width) - 0.5f;
@@ -44,7 +48,7 @@ void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
                                  {right, bottom, 0, 1, 1, 1}};
   device->SetFVF(kScreenFormat);
   device->SetTexture(0, guest_frame);
-  device->SetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
+  device->SetRenderState(D3DRS_COLORWRITEENABLE, kAllColorChannels);
   device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
   device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
   device->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
@@ -82,8 +86,8 @@ void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
   device->SetRenderState(D3DRS_STENCILENABLE, TRUE);
   device->SetRenderState(D3DRS_TWOSIDEDSTENCILMODE, FALSE);
   device->SetRenderState(D3DRS_STENCILREF, kStencilMark);
-  device->SetRenderState(D3DRS_STENCILMASK, 0xFF);
-  device->SetRenderState(D3DRS_STENCILWRITEMASK, 0xFF);
+  device->SetRenderState(D3DRS_STENCILMASK, kStencilAllBits);
+  device->SetRenderState(D3DRS_STENCILWRITEMASK, kStencilAllBits);
   device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
   device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
   MarkDoorway(device, portal);

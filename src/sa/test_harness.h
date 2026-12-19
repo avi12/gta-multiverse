@@ -13,10 +13,12 @@
 
 namespace multiverse::sa {
 
+inline constexpr int kDefaultCaptureCount = 6;
+
 struct TestHarnessOptions {
   std::filesystem::path capture_folder;
   int capture_interval_seconds = 8;
-  int capture_count = 6;
+  int capture_count = kDefaultCaptureCount;
   // Holds the game clock at this hour (0-23) for comparable frames; -1
   // leaves time running.
   int clock_hour = -1;

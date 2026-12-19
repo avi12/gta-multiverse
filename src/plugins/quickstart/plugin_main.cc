@@ -44,10 +44,12 @@ sa::TestHarnessOptions LoadHarnessOptions(
   wchar_t text[64] = {};
   GetPrivateProfileStringW(L"TestHarness", L"Vantage", L"", text,
                            static_cast<DWORD>(std::size(text)), ini.c_str());
-  sa::Vector3 at = {};
+  sa::Vector3 position = {};
   float heading = 0.0f;
-  if (swscanf_s(text, L"%f,%f,%f,%f", &at.x, &at.y, &at.z, &heading) >= 3) {
-    options.vantage = at;
+  const bool has_vantage = swscanf_s(text, L"%f,%f,%f,%f", &position.x,
+                                     &position.y, &position.z, &heading) >= 3;
+  if (has_vantage) {
+    options.vantage = position;
     options.vantage_heading = heading;
   }
   return options;
@@ -60,8 +62,8 @@ constexpr int kVc3InSaPickerKey = VK_F9;
 
 // Runs `install` when `enabled`; a disabled feature counts as installed.
 template <typename Install>
-bool InstallIf(bool enabled, Install install) {
-  return !enabled || install();
+bool InstallIf(bool is_enabled, Install install) {
+  return !is_enabled || install();
 }
 
 void Install() {
@@ -69,41 +71,47 @@ void Install() {
   core::InitLog(plugins / kLogFile);
   const Options options = LoadOptions(plugins / kIniFile);
   core::Log("multiverse_quickstart: installing");
-  const bool user_files = InstallIf(options.redirect_user_files, [&] {
-    return sa::InstallUserFilesRedirect(plugins / kUserFilesFolder);
-  });
-  const bool display = sa::InstallDisplaySetup(options.display);
-  const bool window =
-      InstallIf(options.display.windowed && options.manage_window, [&] {
+  const bool has_user_files =
+      InstallIf(options.should_redirect_user_files, [&] {
+        return sa::InstallUserFilesRedirect(plugins / kUserFilesFolder);
+      });
+  const bool has_display = sa::InstallDisplaySetup(options.display);
+  const bool has_window = InstallIf(
+      options.display.is_windowed && options.should_manage_window, [&] {
         return sa::InstallWindowBehavior(options.window);
       });
-  const bool movies = InstallIf(options.skip_movies, sa::SkipMovies);
-  const bool menu = InstallIf(options.skip_main_menu, sa::SkipMainMenu);
-  const bool prologue =
-      InstallIf(options.skip_prologue, sa::InstallPrologueSkip);
-  const bool frame_limit = InstallIf(options.frame_limit != 0, [&] {
+  const bool has_movies = InstallIf(options.should_skip_movies, sa::SkipMovies);
+  const bool has_menu =
+      InstallIf(options.should_skip_main_menu, sa::SkipMainMenu);
+  const bool has_prologue =
+      InstallIf(options.should_skip_prologue, sa::InstallPrologueSkip);
+  const bool has_frame_limit = InstallIf(options.frame_limit != 0, [&] {
     return sa::InstallFrameLimiter(options.frame_limit);
   });
-  const bool picker_keys = InstallIf(options.clear_keys_for_picker, [] {
-    return sa::ClearLatchedKeysOnPress(
-        kVc3InSaPickerKey,
-        {VK_ESCAPE, VK_RETURN, VK_SPACE, VK_LBUTTON, VK_LEFT, VK_RIGHT});
-  });
+  const bool has_picker_keys =
+      InstallIf(options.should_clear_keys_for_picker, [] {
+        return sa::ClearLatchedKeysOnPress(
+            kVc3InSaPickerKey,
+            {VK_ESCAPE, VK_RETURN, VK_SPACE, VK_LBUTTON, VK_LEFT, VK_RIGHT});
+      });
 #ifdef MULTIVERSE_TEST_HARNESS
   sa::InstallTestHarness(LoadHarnessOptions(plugins));
 #endif
   core::Log(
       "installed: user_files=%d display=%d window=%d movies=%d menu=%d "
       "prologue=%d frame_limit=%d picker_keys=%d",
-      user_files, display, window, movies, menu, prologue, frame_limit,
-      picker_keys);
+      static_cast<int>(has_user_files), static_cast<int>(has_display),
+      static_cast<int>(has_window), static_cast<int>(has_movies),
+      static_cast<int>(has_menu), static_cast<int>(has_prologue),
+      static_cast<int>(has_frame_limit), static_cast<int>(has_picker_keys));
 }
 
 }  // namespace
 }  // namespace multiverse::quickstart
 
 BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID /*reserved*/) {
-  if (reason == DLL_PROCESS_ATTACH) {
+  const bool is_attaching = reason == DLL_PROCESS_ATTACH;
+  if (is_attaching) {
     DisableThreadLibraryCalls(module);
     multiverse::quickstart::Install();
   }

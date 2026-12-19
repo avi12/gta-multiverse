@@ -15,6 +15,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 
 #include "Camera.h"
 #include "DMAudio.h"
@@ -50,8 +51,8 @@ constexpr float kMaxStepMs = 100.0f;
 constexpr float kIntroStepMs = 50.0f;
 
 struct EngineState {
-  bool running;
-  char game_dir[MAX_PATH];
+  bool is_running;
+  char game_directory[MAX_PATH];
   char log_path[MAX_PATH];
   IDirect3DSurface9* color;
   IDirect3DSurface9* depth;
@@ -69,23 +70,24 @@ EngineState& State() {
 
 void Log(const char* format, ...) {
   const EngineState& state = State();
-  if (state.log_path[0] == '\0') {
+  const bool is_log_off = state.log_path[0] == '\0';
+  if (is_log_off) {
     return;
   }
-  FILE* file = std::fopen(state.log_path, "a");
-  if (file == nullptr) {
+  const std::unique_ptr<FILE, decltype(&std::fclose)> file(
+      std::fopen(state.log_path, "a"), &std::fclose);
+  if (!file) {
     return;
   }
-  va_list args;
+  va_list args = nullptr;
   va_start(args, format);
-  std::vfprintf(file, format, args);
+  std::vfprintf(file.get(), format, args);
   va_end(args);
-  std::fputc('\n', file);
-  std::fclose(file);
+  std::fputc('\n', file.get());
 }
 
 void CopyPath(char* destination, const char* source) {
-  if (source == nullptr) {
+  if (!source) {
     destination[0] = '\0';
     return;
   }
@@ -95,20 +97,23 @@ void CopyPath(char* destination, const char* source) {
 
 void ApplyAudioGain(float gain) {
   EngineState& state = State();
-  if (gain < 0.0f) {
+  const bool is_below_silence = gain < 0.0f;
+  if (is_below_silence) {
     gain = 0.0f;
   }
-  if (gain > 1.0f) {
+  const bool is_above_full = gain > 1.0f;
+  if (is_above_full) {
     gain = 1.0f;
   }
-  if (gain == state.audio_gain) {
+  const bool is_unchanged = gain == state.audio_gain;
+  if (is_unchanged) {
     return;
   }
   state.audio_gain = gain;
-  DMAudio.SetEffectsMasterVolume(
-      static_cast<uint8>(FrontEndMenuManager.m_PrefsSfxVolume * gain));
-  DMAudio.SetMusicMasterVolume(
-      static_cast<uint8>(FrontEndMenuManager.m_PrefsMusicVolume * gain));
+  DMAudio.SetEffectsMasterVolume(static_cast<uint8>(
+      static_cast<float>(FrontEndMenuManager.m_PrefsSfxVolume) * gain));
+  DMAudio.SetMusicMasterVolume(static_cast<uint8>(
+      static_cast<float>(FrontEndMenuManager.m_PrefsMusicVolume) * gain));
 }
 
 void BindTarget() {
@@ -130,47 +135,53 @@ bool MultiverseGuestOverrideCamera(CMatrix& matrix) {
   const multiverse::CameraOverride& camera = multiverse_guest::State().camera;
   // The game's own near plane, to restore after a portal view.
   static float own_near_clip = 0.0f;
-  const bool clip = camera.enabled != 0 && camera.near_clip > 0.0f;
-  if (clip) {
-    if (own_near_clip == 0.0f) {
+  const bool should_clip = camera.enabled != 0 && camera.near_clip > 0.0f;
+  const bool has_stale_near_clip = !should_clip && own_near_clip != 0.0f;
+  if (should_clip) {
+    const bool is_near_clip_unsaved = own_near_clip == 0.0f;
+    if (is_near_clip_unsaved) {
       own_near_clip = RwCameraGetNearClipPlane(TheCamera.m_pRwCamera);
     }
     RwCameraSetNearClipPlane(TheCamera.m_pRwCamera, camera.near_clip);
-  } else if (own_near_clip != 0.0f) {
+  } else if (has_stale_near_clip) {
     RwCameraSetNearClipPlane(TheCamera.m_pRwCamera, own_near_clip);
     own_near_clip = 0.0f;
   }
-  if (camera.enabled == 0) {
+  const bool is_camera_free = camera.enabled == 0;
+  if (is_camera_free) {
     return false;
   }
   const CVector forward(camera.forward[0], camera.forward[1],
                         camera.forward[2]);
-  const CVector up(camera.up[0], camera.up[1], camera.up[2]);
+  const CVector upward(camera.up[0], camera.up[1], camera.up[2]);
   matrix.GetForward() = forward;
-  matrix.GetUp() = up;
-  matrix.GetRight() = CrossProduct(up, forward);
+  matrix.GetUp() = upward;
+  matrix.GetRight() = CrossProduct(upward, forward);
   matrix.GetPosition() =
       CVector(camera.position[0], camera.position[1], camera.position[2]);
   CDraw::SetFOV(camera.fov_degrees);
   return true;
 }
 
-MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
+MULTIVERSE_ENGINE_API bool MultiverseEngineInit(
     const multiverse::InitParams* params) {
   using multiverse_guest::Log;
   multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (params == nullptr || state.running) {
+  const bool is_rejected = params == nullptr || state.is_running;
+  if (is_rejected) {
     return false;
   }
   std::memset(&state, 0, sizeof(state));
   multiverse_guest::CopyPath(state.log_path, params->log_path);
-  if (params->api_version != multiverse::kEngineApiVersion ||
+  const bool is_bad_request =
+      params->api_version != multiverse::kEngineApiVersion ||
       params->device == nullptr || params->target == nullptr ||
-      params->game_dir == nullptr) {
+      params->game_directory == nullptr;
+  if (is_bad_request) {
     Log("Init: bad parameters (api %u)", params->api_version);
     return false;
   }
-  multiverse_guest::CopyPath(state.game_dir, params->game_dir);
+  multiverse_guest::CopyPath(state.game_directory, params->game_directory);
   state.depth = params->depth;
   state.width = params->width;
   state.height = params->height;
@@ -184,56 +195,62 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
   rw::d3d::setExternalDevice(d3d9, params->device);
   multiverse_guest::BindTarget();
 
-  multiverse_guest::ScopedDirectory directory(state.game_dir);
-  const bool booted =
+  const multiverse_guest::ScopedDirectory directory(state.game_directory);
+  const bool has_booted =
       MultiverseGuestBoot(params->window, GetModuleHandleA(nullptr),
                           state.width, state.height) != FALSE;
-  if (d3d9 != nullptr) {
+  if (d3d9) {
     d3d9->Release();
   }
-  if (!booted) {
-    Log("Init: boot failed in %s", state.game_dir);
+  if (!has_booted) {
+    Log("Init: boot failed in %s", state.game_directory);
     return false;
   }
   state.intro.Reset();
-  state.running = true;
-  Log("Init: running %ux%u from %s", state.width, state.height, state.game_dir);
+  state.is_running = true;
+  Log("Init: running %ux%u from %s", state.width, state.height,
+      state.game_directory);
   return true;
 }
 
-MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
+MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
     const multiverse::StepParams* params) {
   multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (params == nullptr || !state.running) {
+  const bool is_rejected = params == nullptr || !state.is_running;
+  if (is_rejected) {
     return false;
   }
-  multiverse_guest::ScopedDirectory directory(state.game_dir);
+  const multiverse_guest::ScopedDirectory directory(state.game_directory);
 
   float step_ms = params->dt_seconds * multiverse_guest::kMillisecondsPerSecond;
-  if (step_ms < 0.0f) {
+  const bool is_negative_step = step_ms < 0.0f;
+  if (is_negative_step) {
     step_ms = 0.0f;
   }
-  if (step_ms > multiverse_guest::kMaxStepMs) {
+  const bool is_long_step = step_ms > multiverse_guest::kMaxStepMs;
+  if (is_long_step) {
     step_ms = multiverse_guest::kMaxStepMs;
   }
-  if (!state.intro.finished()) {
+  if (!state.intro.IsFinished()) {
     step_ms = multiverse_guest::kIntroStepMs;
   }
   gMultiverseStepMs = step_ms;
 
-  if (params->camera != nullptr) {
+  if (params->camera) {
     state.camera = *params->camera;
   } else {
     state.camera.enabled = 0;
   }
-  const bool was_in_intro = !state.intro.finished();
+  const bool is_in_intro = !state.intro.IsFinished();
   const multiverse::InputFrame* intro_input = state.intro.NextInput();
   multiverse_guest::ApplyInputFrame(intro_input != nullptr ? intro_input
                                                            : params->input);
-  if (was_in_intro && state.intro.finished()) {
-    const CVector at = FindPlayerCoors();
+  const bool has_just_finished_intro = is_in_intro && state.intro.IsFinished();
+  if (has_just_finished_intro) {
+    const CVector position = FindPlayerCoors();
     multiverse_guest::Log("Intro: done, player at %.2f %.2f %.2f heading %.3f",
-                          at.x, at.y, at.z, FindPlayerHeading());
+                          position.x, position.y, position.z,
+                          FindPlayerHeading());
   }
   multiverse_guest::ApplyAudioGain(params->audio_gain);
 
@@ -243,59 +260,61 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
   return true;
 }
 
-MULTIVERSE_ENGINE_API bool MultiverseEngine_IsReady(
+MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     multiverse::PlayerState* player) {
   const multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (!state.running || !state.intro.finished()) {
+  const bool is_loading = !state.is_running || !state.intro.IsFinished();
+  if (is_loading) {
     return false;
   }
-  if (player != nullptr) {
-    const CVector at = FindPlayerCoors();
-    player->position[0] = at.x;
-    player->position[1] = at.y;
-    player->position[2] = at.z;
+  if (player) {
+    const CVector position = FindPlayerCoors();
+    player->position[0] = position.x;
+    player->position[1] = position.y;
+    player->position[2] = position.z;
     player->heading = FindPlayerHeading();
   }
   return true;
 }
 
-MULTIVERSE_ENGINE_API void MultiverseEngine_OnLostDevice() {
-  if (!multiverse_guest::State().running) {
+MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice() {
+  if (!multiverse_guest::State().is_running) {
     return;
   }
   rw::d3d::releaseExternalVideoMemory();
 }
 
-MULTIVERSE_ENGINE_API void MultiverseEngine_OnResetDevice(uint32_t width,
-                                                          uint32_t height) {
+MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,
+                                                         uint32_t height) {
   multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (!state.running) {
+  if (!state.is_running) {
     return;
   }
-  if (width != state.width || height != state.height) {
+  const bool is_resized = width != state.width || height != state.height;
+  if (is_resized) {
     multiverse_guest::Log("Reset: size change %ux%u ignored", width, height);
   }
   multiverse_guest::BindTarget();
   rw::d3d::restoreExternalVideoMemory();
 }
 
-MULTIVERSE_ENGINE_API void MultiverseEngine_Shutdown() {
+MULTIVERSE_ENGINE_API void MultiverseEngineShutdown() {
   multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (!state.running) {
+  if (!state.is_running) {
     return;
   }
   {
-    multiverse_guest::ScopedDirectory directory(state.game_dir);
+    const multiverse_guest::ScopedDirectory directory(state.game_directory);
     multiverse_guest::ResetInput();
     MultiverseGuestShutdown();
   }
   rw::d3d::setExternalDevice(nullptr, nullptr);
-  if (state.color != nullptr) {
+  if (state.color) {
     state.color->Release();
   }
   gMultiverseStepMs = -1.0f;
   multiverse_guest::Log("Shutdown: done");
-  state.running = false;
+  state.is_running = false;
   state.color = nullptr;
 }
 

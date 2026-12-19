@@ -9,5 +9,5 @@
 InheritParentConfig: true
 Checks: '-cert-dcl50-cpp,-modernize-avoid-variadic-functions,-cppcoreguidelines-avoid-non-const-global-variables'
 CheckOptions:
-  readability-identifier-naming.FunctionIgnoredRegexp: '^(setExternalDevice|setExternalTarget|resyncExternalDevice|releaseExternalVideoMemory|restoreExternalVideoMemory|_InputTranslateKey)$'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(setExternalDevice|setExternalTarget|resyncExternalDevice|releaseExternalVideoMemory|restoreExternalVideoMemory)$'
   readability-identifier-naming.GlobalVariableIgnoredRegexp: '^(__.*|gMultiverseStepMs)$'

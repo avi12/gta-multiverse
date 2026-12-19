@@ -22,11 +22,16 @@ struct RunningScript {
   std::uint16_t stack_pointer;
 };
 
-static_assert(offsetof(RunningScript, name) == 0x08);
-static_assert(offsetof(RunningScript, base_ip) == 0x10);
-static_assert(offsetof(RunningScript, ip) == 0x14);
-static_assert(offsetof(RunningScript, stack) == 0x18);
-static_assert(offsetof(RunningScript, stack_pointer) == 0x38);
+inline constexpr std::size_t kNameOffset = 0x08;
+inline constexpr std::size_t kBaseIpOffset = 0x10;
+inline constexpr std::size_t kIpOffset = 0x14;
+inline constexpr std::size_t kStackOffset = 0x18;
+inline constexpr std::size_t kStackPointerOffset = 0x38;
+static_assert(offsetof(RunningScript, name) == kNameOffset);
+static_assert(offsetof(RunningScript, base_ip) == kBaseIpOffset);
+static_assert(offsetof(RunningScript, ip) == kIpOffset);
+static_assert(offsetof(RunningScript, stack) == kStackOffset);
+static_assert(offsetof(RunningScript, stack_pointer) == kStackPointerOffset);
 
 }  // namespace multiverse::sa
 

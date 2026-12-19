@@ -40,20 +40,22 @@ void IntroSkip::Reset() {
   input_.has_focus = 1;
   frame_ = 0;
   free_frames_ = 0;
-  finished_ = false;
+  is_finished_ = false;
 }
 
 const multiverse::InputFrame* IntroSkip::NextInput() {
-  if (finished_) {
+  if (is_finished_) {
     return nullptr;
   }
   free_frames_ = PlayerIsFree() ? free_frames_ + 1 : 0;
-  if (free_frames_ >= kFreeFramesNeeded) {
-    finished_ = true;
+  const bool is_intro_over = free_frames_ >= kFreeFramesNeeded;
+  if (is_intro_over) {
+    is_finished_ = true;
     return nullptr;
   }
   input_.key_down[VK_RETURN] =
-      free_frames_ == 0 && frame_ % kTapPeriodFrames < kTapPeriodFrames / 2;
+      free_frames_ == 0 && frame_ % kTapPeriodFrames < kTapPeriodFrames / 2 ? 1
+                                                                            : 0;
   ++frame_;
   return &input_;
 }

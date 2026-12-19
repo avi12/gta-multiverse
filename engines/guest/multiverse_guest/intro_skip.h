@@ -19,15 +19,15 @@ class IntroSkip {
   // the guest while the intro runs, or nullptr once the player is in control.
   const multiverse::InputFrame* NextInput();
 
-  bool finished() const {
-    return finished_;
+  bool IsFinished() const {
+    return is_finished_;
   }
 
  private:
   multiverse::InputFrame input_;
   int frame_;
   int free_frames_;
-  bool finished_;
+  bool is_finished_;
 };
 
 }  // namespace multiverse_guest

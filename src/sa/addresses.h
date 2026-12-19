@@ -62,7 +62,7 @@ inline constexpr Address kMenuStartUpRequested = 0xBA677B;
 inline constexpr Address kMenuActive = 0xBA67A4;
 inline constexpr Address kMenuSwitchToNewScreen = 0x573680;
 // int RwEngineGetNumVideoModes() (disasm, sizes the list at 0x745B1E).
-inline constexpr Address kRwEngineGetNumVideoModes = 0x7F2CC0;
+inline constexpr Address kRwEngineGetVideoModeCount = 0x7F2CC0;
 
 // RsGlobal.width / .height: the size the game renders at. Fullscreen modes
 // set them from the video mode (0x74633B, disasm); the windowed mode keeps

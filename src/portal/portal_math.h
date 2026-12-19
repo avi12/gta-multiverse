@@ -23,11 +23,14 @@ struct Anchor {
   float heading;
 };
 
+inline constexpr float kDoorwayWidth = 3.0f;
+inline constexpr float kDoorwayHeight = 4.0f;
+
 struct Portal {
-  Anchor host;
-  Anchor guest;
-  float width = 3.0f;
-  float height = 4.0f;
+  Anchor host{};
+  Anchor guest{};
+  float width = kDoorwayWidth;
+  float height = kDoorwayHeight;
 };
 
 // The host's camera: unit forward and up vectors, and the tangent of half its

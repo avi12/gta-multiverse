@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "core/log.h"
+#include "core/memory.h"
 #include "core/patch.h"
 #include "sa/addresses.h"
 #include "sa/frame_events.h"
@@ -63,15 +64,17 @@ constexpr float kFadeInSeconds = 1.0f;
 // INTRO1 is launched by a story thread once CJ stands, on foot and in
 // control, within a metre of its marker. Until it starts, the marker follows
 // CJ, in case he is nudged away from it.
-bool intro1_pending = false;
+bool is_intro1_pending = false;
 
 using StartNewScriptFn = RunningScript*(__cdecl*)(std::uint8_t*);
 core::Address original_start_new_script = 0;
 
 bool Matches(const std::uint8_t* mission, std::span<const ScmMatch> sig) {
   for (const ScmMatch& match : sig) {
-    if (std::memcmp(mission + match.offset, match.bytes.data(),
-                    match.bytes.size()) != 0) {
+    const bool is_different =
+        std::memcmp(mission + match.offset, match.bytes.data(),
+                    match.bytes.size()) != 0;
+    if (is_different) {
       return false;
     }
   }
@@ -101,7 +104,7 @@ void MoveIntro1MarkerToPlayer() {
 }
 
 void FollowPlayerUntilIntro1() {
-  if (!intro1_pending) {
+  if (!is_intro1_pending) {
     return;
   }
   MoveIntro1MarkerToPlayer();
@@ -112,24 +115,25 @@ void SkipIntro(RunningScript& script, std::uint8_t* mission) {
   // Put the INTRO1 marker under CJ so the story thread starts INTRO1 at
   // once, which is then skipped too.
   MoveIntro1MarkerToPlayer();
-  intro1_pending = true;
+  is_intro1_pending = true;
   core::Log("prologue: skipped INTRO, INTRO1 marker follows CJ");
 }
 
 void SkipIntro1(RunningScript& script, std::uint8_t* mission) {
-  intro1_pending = false;
+  is_intro1_pending = false;
   PassFromStart(script, mission, kIntro1PassedOffset);
-  const bool moved = TeleportPlayer(kGroveStreet);
+  const bool has_moved = TeleportPlayer(kGroveStreet);
   FadeIn(kFadeInSeconds);
-  core::Log("prologue: passed INTRO1, CJ on Grove Street (moved=%d)", moved);
+  core::Log("prologue: passed INTRO1, CJ on Grove Street (moved=%d)",
+            static_cast<int>(has_moved));
 }
 
 RunningScript* __cdecl StartMissionScript(std::uint8_t* mission) {
   auto* script =
-      reinterpret_cast<StartNewScriptFn>(original_start_new_script)(mission);
+      core::FromAddress<StartNewScriptFn>(original_start_new_script)(mission);
   core::Log("mission started: %.8s",
-            reinterpret_cast<const char*>(mission + 3));
-  if (script == nullptr) {
+            core::FromAddress<const char*>(core::AddressOf(mission + 3)));
+  if (!script) {
     return script;
   }
   if (Matches(mission, kIntroSignature)) {
@@ -143,11 +147,11 @@ RunningScript* __cdecl StartMissionScript(std::uint8_t* mission) {
 }  // namespace
 
 bool InstallPrologueSkip() {
-  const bool missions =
+  const bool has_mission_hook =
       core::RedirectCall("start mission", address::kStartMissionNewScriptCall,
                          &StartMissionScript, &original_start_new_script);
-  const bool frames = RunEveryFrame(&FollowPlayerUntilIntro1);
-  return missions && frames;
+  const bool has_frame_hook = RunEveryFrame(&FollowPlayerUntilIntro1);
+  return has_mission_hook && has_frame_hook;
 }
 
 }  // namespace multiverse::sa

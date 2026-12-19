@@ -11,12 +11,8 @@
 #ifndef GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_
 #define GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_
 
+#include <d3d9.h>
 #include <stdint.h>
-
-struct HWND__;
-struct IDirect3DDevice9;
-struct IDirect3DSurface9;
-struct IDirect3DTexture9;
 
 #ifdef GTA_MULTIVERSE_ENGINE_EXPORTS
 #define MULTIVERSE_ENGINE_API extern "C" __declspec(dllexport)
@@ -27,7 +23,7 @@ struct IDirect3DTexture9;
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 3;
+constexpr uint32_t kEngineApiVersion = 4;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -67,8 +63,8 @@ struct InitParams {
   uint32_t api_version;  // Must equal kEngineApiVersion.
   HWND__* window;
   IDirect3DDevice9* device;
-  const char* game_dir;  // Absolute path; guests never change the cwd.
-  const char* log_path;  // Absolute path for the guest's log file.
+  const char* game_directory;  // Absolute path; guests never change the cwd.
+  const char* log_path;        // Absolute path for the guest's log file.
   // The render target and depth surface every Step renders into. Steps must
   // pass the same objects; their size is the guest's screen size.
   IDirect3DTexture9* target;
@@ -97,26 +93,26 @@ struct PlayerState {
 
 // Loads the guest world on the calling thread. Returns false on failure; the
 // reason is written to InitParams::log_path.
-MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
+MULTIVERSE_ENGINE_API bool MultiverseEngineInit(
     const multiverse::InitParams* params);
 
 // Advances exactly one frame and renders it into params->target. Never calls
 // Present, never pumps window messages, and restores no host device state:
 // the host saves and restores around the call.
-MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
+MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
     const multiverse::StepParams* params);
 
 // After Init a guest plays through its opening cutscenes by itself, skipping
 // each one, while the host keeps calling Step. Returns true once the player
 // is free to move; `player` (optional) then receives where they stand.
-MULTIVERSE_ENGINE_API bool MultiverseEngine_IsReady(
+MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     multiverse::PlayerState* player);
 
 // Called before and after the host resets the device.
-MULTIVERSE_ENGINE_API void MultiverseEngine_OnLostDevice();
-MULTIVERSE_ENGINE_API void MultiverseEngine_OnResetDevice(uint32_t width,
-                                                          uint32_t height);
+MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice();
+MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,
+                                                         uint32_t height);
 
-MULTIVERSE_ENGINE_API void MultiverseEngine_Shutdown();
+MULTIVERSE_ENGINE_API void MultiverseEngineShutdown();
 
 #endif  // GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_

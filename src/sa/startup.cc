@@ -41,14 +41,14 @@ void RunAll(const char* when, std::vector<StartupCallback>& callbacks) {
 int WINAPI WinMainAfterPlugins(HINSTANCE instance, HINSTANCE previous,
                                LPSTR command_line, int show) {
   RunAll("plugins loaded (at WinMain)", PluginsLoadedCallbacks());
-  return reinterpret_cast<WinMainFn>(original_win_main)(instance, previous,
-                                                        command_line, show);
+  return core::FromAddress<WinMainFn>(original_win_main)(instance, previous,
+                                                         command_line, show);
 }
 
 int __cdecl SelectDeviceStart() {
   RunAll("plugins loaded (at device selection)", PluginsLoadedCallbacks());
   RunAll("window exists", WindowCallbacks());
-  return reinterpret_cast<GetNumSubSystemsFn>(original_select_device_call)();
+  return core::FromAddress<GetNumSubSystemsFn>(original_select_device_call)();
 }
 
 bool HookSelectDeviceStart() {
@@ -63,7 +63,8 @@ bool HookSelectDeviceStart() {
 bool RunAfterPluginsLoaded(StartupCallback callback) {
   // The WinMain hook only fires with early-loading loaders; the device
   // selection hook catches the rest.
-  if (original_win_main == 0) {
+  const bool is_win_main_unhooked = original_win_main == 0;
+  if (is_win_main_unhooked) {
     core::RedirectCall("WinMain", address::kWinMainCall, &WinMainAfterPlugins,
                        &original_win_main);
   }
