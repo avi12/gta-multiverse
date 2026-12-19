@@ -122,6 +122,6 @@ set(REVC ${PROJECT_SOURCE_DIR}/engines/checkout/revc/vendor)
 install(FILES
           ${PROJECT_SOURCE_DIR}/build/engines/re3/src/multiverse_re3.dll
           ${PROJECT_SOURCE_DIR}/build/engines/revc/src/multiverse_reVC.dll
-          ${REVC}/openal-soft/dist/Win32/OpenAL32.dll
+          ${PROJECT_SOURCE_DIR}/build/openal/multiverse_openal.dll
           ${REVC}/mpg123/dist/Win32/libmpg123-0.dll
         DESTINATION scripts/multiverse COMPONENT live OPTIONAL)

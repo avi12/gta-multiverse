@@ -9,6 +9,8 @@ Andreas steps and draws into its own device.
   holds the exports of `src/engine_api/engine_api.h`.
 - `patches/<engine>/`: our edits to the upstream sources.
 - `setup.ts`: pinned commits and which patch holds which file.
+- `openal.ts`: the pinned OpenAL Soft, fetched into `build/openal/`; `setup.ts`
+  runs it. Its version also appears in `build.cmd`.
 - `build.cmd`: builds one engine into `build/engines/<engine>`.
 - `checkout/`: fetched sources, ignored by git. Never commit them.
 
@@ -34,7 +36,7 @@ So in reVC any hook in `src/core/main.cpp` lands in `modded-map-limits`.
 ## Traps
 
 - **C++ standard:** the guest builds with the engines' default standard. Only
-  `exit_door.cpp` and the shared `src/portal` sources build as C++20 (listed in
+  `exit_door.cpp`, `audio_device.cpp` and the shared `src/portal` sources build as C++20 (listed in
   each checkout's `src/CMakeLists.txt`). Keep newer C++ out of every other guest
   file and out of the headers they include.
 - **Camera Beta:** re3 and reVC measure it opposite ways round. Read the sign

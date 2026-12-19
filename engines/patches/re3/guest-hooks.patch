@@ -1,8 +1,8 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index c81873f..0ea3e2e 100644
+index c81873f..aa2411e 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -22,5 +22,29 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
+@@ -22,5 +22,30 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
  
 -add_executable(${EXECUTABLE} WIN32
 -    ${${PROJECT}_SOURCES}
@@ -16,6 +16,7 @@ index c81873f..0ea3e2e 100644
 +        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
 +        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")
 +    set_source_files_properties(
++        "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/audio_device.cpp"
 +        "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/exit_door.cpp"
 +        ${MULTIVERSE_SHARED_SOURCES}
 +        PROPERTIES COMPILE_OPTIONS "/std:c++20")
@@ -35,6 +36,14 @@ index c81873f..0ea3e2e 100644
 +    )
 +endif()
  
+diff --git a/src/audio/sampman_oal.cpp b/src/audio/sampman_oal.cpp
+index 3d4b8db..5d89eef 100644
+--- a/src/audio/sampman_oal.cpp
++++ b/src/audio/sampman_oal.cpp
+@@ -25,3 +25,2 @@
+ #if defined _MSC_VER && !defined CMAKE_NO_AUTOLINK
+-#pragma comment( lib, "OpenAL32.lib" )
+ #endif
 diff --git a/src/core/Camera.cpp b/src/core/Camera.cpp
 index 2ce4e75..ee4fd2a 100644
 --- a/src/core/Camera.cpp

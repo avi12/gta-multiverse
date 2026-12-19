@@ -17,6 +17,7 @@
 #include "PlayerPed.h"
 #include "World.h"
 #include "engine_api/engine_api.h"
+#include "multiverse_guest/audio_device.h"
 #include "multiverse_guest/engine/engine_state.h"
 #include "multiverse_guest/engine/patched_symbols.h"
 #include "multiverse_guest/guest_boot.h"
@@ -101,6 +102,11 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
   }
   alcMakeContextCurrent(state.audio_context);
   multiverse_guest::ApplyAudioGain(params->audio_gain);
+  const bool has_moved_audio =
+      multiverse_guest::FollowDefaultAudioDevice(state.audio_context);
+  if (has_moved_audio) {
+    multiverse_guest::Log("Audio: playing on the default device");
+  }
 
   multiverse_guest::BindTarget();
   rw::d3d::resyncExternalDevice();
