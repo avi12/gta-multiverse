@@ -1,5 +1,6 @@
 #include "portal/guest_world.h"
 
+#include <numbers>
 #include <string>
 
 #include "core/log.h"
@@ -100,6 +101,9 @@ bool GuestWorld::CreateResources() {
          SUCCEEDED(device_->CreateDepthStencilSurface(
              width_, height_, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE,
              &depth_, nullptr)) &&
+         SUCCEEDED(device_->CreateTexture(
+             width_, height_, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
+             D3DPOOL_DEFAULT, &exit_picture_, nullptr)) &&
          SUCCEEDED(device_->CreateStateBlock(D3DSBT_ALL, &host_state_));
 }
 
@@ -113,6 +117,11 @@ void GuestWorld::ReleaseResources() {
   if (target_) {
     target_->Release();
   }
+  if (exit_picture_) {
+    exit_picture_->Release();
+  }
+  exit_picture_ = nullptr;
+  has_exit_picture_ = false;
   host_state_ = nullptr;
   depth_ = nullptr;
   target_ = nullptr;
@@ -158,7 +167,8 @@ bool GuestWorld::Start(const GuestPaths& paths, HWND window,
 
 void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
-                      float audio_gain, const multiverse::InputFrame* input) {
+                      float audio_gain, const multiverse::InputFrame* input,
+                      const Portal* exit_door) {
   if (!is_running_) {
     return;
   }
@@ -169,6 +179,17 @@ void GuestWorld::Step(float dt_seconds,
   step.camera = &camera;
   step.input = input;
   step.audio_gain = audio_gain;
+  multiverse::ExitDoor way_out = {};
+  const bool has_exit_door = exit_door != nullptr && has_exit_picture_;
+  if (has_exit_door) {
+    const Anchor& anchor = exit_door->guest;
+    way_out = {{anchor.floor.x, anchor.floor.y, anchor.floor.z},
+               anchor.heading + std::numbers::pi_v<float>,
+               exit_door->width,
+               exit_door->height,
+               exit_picture_};
+    step.exit_door = &way_out;
+  }
   const ScopedHostState host(device_, host_state_);
   if (!Guarded([&] {
         return exports_.step(&step);
@@ -176,6 +197,27 @@ void GuestWorld::Step(float dt_seconds,
     // Its state is unknown after a fault, so it is never called again.
     is_running_ = false;
     core::Log("guest: step failed; portal closed");
+  }
+}
+
+void GuestWorld::CaptureExitPicture() {
+  if (!is_running_) {
+    return;
+  }
+  IDirect3DSurface9* shown = nullptr;
+  IDirect3DSurface9* picture = nullptr;
+  const bool has_surfaces =
+      SUCCEEDED(device_->GetRenderTarget(0, &shown)) &&
+      SUCCEEDED(exit_picture_->GetSurfaceLevel(0, &picture));
+  if (has_surfaces) {
+    has_exit_picture_ = SUCCEEDED(
+        device_->StretchRect(shown, nullptr, picture, nullptr, D3DTEXF_NONE));
+  }
+  if (picture) {
+    picture->Release();
+  }
+  if (shown) {
+    shown->Release();
   }
 }
 

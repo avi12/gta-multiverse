@@ -31,6 +31,7 @@
 
 #include "PlayerPed.h"
 #include "Vehicle.h"
+#include "multiverse_guest/exit_door.h"
 #include "multiverse_guest/guest_boot.h"
 #include "multiverse_guest/guest_input.h"
 #include "multiverse_guest/intro_skip.h"
@@ -64,11 +65,14 @@ struct EngineState {
   bool is_running;
   char game_directory[MAX_PATH];
   char log_path[MAX_PATH];
+  IDirect3DDevice9* device;
   IDirect3DSurface9* color;
   IDirect3DSurface9* depth;
   uint32_t width;
   uint32_t height;
   multiverse::CameraOverride camera;
+  multiverse::ExitDoor exit_door;  // Valid while `has_exit_door`.
+  bool has_exit_door;
   float audio_gain;
   // This guest's own: several guests share one OpenAL library.
   ALCcontext* audio_context;
@@ -192,9 +196,15 @@ void PlaceCamera(const multiverse::PlayerState& player) {
   if (has_no_view) {
     return;
   }
+  // The two games measure Beta opposite ways round, so read which this one
+  // uses off the camera as it stands.
+  const float alignment =
+      cam.Front.x * Cos(cam.Beta) + cam.Front.y * Sin(cam.Beta);
+  const bool is_reversed = alignment < 0.0f;
+  const float sign = is_reversed ? -1.0f : 1.0f;
   cam.Source = Load(player.camera_position);
   cam.Front = front;
-  cam.Beta = CGeneral::GetATanOfXY(front.x, front.y);
+  cam.Beta = CGeneral::GetATanOfXY(sign * front.x, sign * front.y);
   cam.Alpha = Asin(front.z);
   cam.ResetStatics = false;
 }
@@ -205,6 +215,28 @@ void PlaceCamera(const multiverse::PlayerState& player) {
 // Read by Idle() to draw only the world.
 bool MultiverseGuestIsPortalView() {
   return multiverse_guest::State().camera.enabled != 0;
+}
+
+// Called by Idle() once the world is drawn, before the HUD: puts the doorway
+// back to the host into the scene, hidden by whatever stands in front of it.
+void MultiverseGuestAfterWorld() {
+  const multiverse_guest::EngineState& state = multiverse_guest::State();
+  const bool is_without_door = !state.has_exit_door;
+  if (is_without_door) {
+    return;
+  }
+  const RwCamera* const camera = TheCamera.m_pRwCamera;
+  const RwMatrix* frame = RwFrameGetLTM(RwCameraGetFrame(camera));
+  const RwV2d* window = RwCameraGetViewWindow(camera);
+  const multiverse_guest::SceneCamera scene = {
+      {frame->pos.x, frame->pos.y, frame->pos.z},
+      {frame->at.x, frame->at.y, frame->at.z},
+      {frame->up.x, frame->up.y, frame->up.z},
+      window->y,
+      window->x / window->y,
+      RwCameraGetNearClipPlane(camera),
+      RwCameraGetFarClipPlane(camera)};
+  multiverse_guest::DrawExitDoor(state.device, state.exit_door, scene);
 }
 
 // Called by CCamera::Process after it has placed the camera.
@@ -260,6 +292,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineInit(
   }
   multiverse_guest::CopyPath(state.game_directory, params->game_directory);
   state.depth = params->depth;
+  state.device = params->device;
   state.width = params->width;
   state.height = params->height;
   state.audio_gain = 1.0f;
@@ -318,6 +351,10 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
     state.camera = *params->camera;
   } else {
     state.camera.enabled = 0;
+  }
+  state.has_exit_door = params->exit_door != nullptr;
+  if (state.has_exit_door) {
+    state.exit_door = *params->exit_door;
   }
   const bool is_in_intro = !state.intro.IsFinished();
   const multiverse::InputFrame* intro_input = state.intro.NextInput();

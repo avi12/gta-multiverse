@@ -22,7 +22,31 @@ Value Read(std::uintptr_t address) {
   return *core::FromAddress<const Value*>(address);
 }
 
+// eSwitchType::JUMPCUT and the script's claim on the camera.
+constexpr short kJumpCut = 2;
+constexpr int kScriptControl = 1;
+
+using SetFixedPositionFn = void(__thiscall*)(void*, const core::Vector3*,
+                                             const core::Vector3*);
+using TakeControlFn = void(__thiscall*)(void*, const core::Vector3*, short,
+                                        int);
+using RestoreFn = void(__thiscall*)(void*);
+
 }  // namespace
+
+void HoldCamera(const core::Vector3& position, const core::Vector3& target) {
+  auto* const camera = core::FromAddress<void*>(address::kTheCamera);
+  const core::Vector3 upright = {};
+  core::FromAddress<SetFixedPositionFn>(address::kCameraSetFixedPosition)(
+      camera, &position, &upright);
+  core::FromAddress<TakeControlFn>(address::kCameraTakeControl)(
+      camera, &target, kJumpCut, kScriptControl);
+}
+
+void ReleaseCamera() {
+  core::FromAddress<RestoreFn>(address::kCameraRestore)(
+      core::FromAddress<void*>(address::kTheCamera));
+}
 
 std::optional<core::View> ActiveCamera() {
   const auto camera =

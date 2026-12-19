@@ -1,8 +1,8 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index c81873f..a0c385a 100644
+index c81873f..9904bed 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -22,5 +22,19 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
+@@ -22,5 +22,29 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
  
 -add_executable(${EXECUTABLE} WIN32
 -    ${${PROJECT}_SOURCES}
@@ -12,9 +12,19 @@ index c81873f..a0c385a 100644
 +
 +if(${PROJECT}_MULTIVERSE_GUEST)
 +    file(GLOB MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
++    set(MULTIVERSE_SHARED_SOURCES
++        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
++        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")
++    set_source_files_properties(
++        "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/exit_door.cpp"
++        ${MULTIVERSE_SHARED_SOURCES}
++        PROPERTIES COMPILE_OPTIONS "/std:c++20")
++    set_source_files_properties(${MULTIVERSE_SHARED_SOURCES} PROPERTIES
++        COMPILE_DEFINITIONS NOMINMAX)
 +    add_library(${EXECUTABLE} SHARED
 +        ${${PROJECT}_SOURCES}
 +        ${MULTIVERSE_GUEST_SOURCES}
++        ${MULTIVERSE_SHARED_SOURCES}
 +    )
 +    set_target_properties(${EXECUTABLE} PROPERTIES OUTPUT_NAME "multiverse_${EXECUTABLE}")
 +    target_compile_definitions(${EXECUTABLE} PRIVATE MULTIVERSE_GUEST GTA_MULTIVERSE_ENGINE_EXPORTS)
@@ -125,51 +135,58 @@ index ed5580f..f69140b 100644
 +#endif
  #ifdef _WIN32
 diff --git a/src/core/main.cpp b/src/core/main.cpp
-index 7d59307..3cf7aba 100644
+index 7d59307..a2b1730 100644
 --- a/src/core/main.cpp
 +++ b/src/core/main.cpp
-@@ -1549,2 +1549,11 @@ Render2dStuffAfterFade(void)
+@@ -1549,2 +1549,12 @@ Render2dStuffAfterFade(void)
  
 +#ifdef MULTIVERSE_GUEST
 +// True while the host looks in through a portal: the world only, without
 +// HUD, cutscene borders, motion blur or fades.
 +bool MultiverseGuestIsPortalView(void);
++void MultiverseGuestAfterWorld(void);
 +#define PORTAL_VIEW MultiverseGuestIsPortalView()
 +#else
 +#define PORTAL_VIEW false
 +#endif
 +
  void
-@@ -1621,3 +1630,3 @@ Idle(void *arg)
+@@ -1621,3 +1631,3 @@ Idle(void *arg)
  	if((!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bRenderGameInMenu) &&
 -	   TheCamera.GetScreenFadeStatus() != FADE_2)
 +	   (TheCamera.GetScreenFadeStatus() != FADE_2 || PORTAL_VIEW))
  	{
-@@ -1695,3 +1704,4 @@ Idle(void *arg)
+@@ -1683,2 +1693,5 @@ Idle(void *arg)
+ 		RenderEffects();
++#ifdef MULTIVERSE_GUEST
++		MultiverseGuestAfterWorld();
++#endif
+ 
+@@ -1695,3 +1708,4 @@ Idle(void *arg)
  		tbStartTimer(0, "RenderMotionBlur");
 -		TheCamera.RenderMotionBlur();
 +		if(!PORTAL_VIEW)
 +			TheCamera.RenderMotionBlur();
  		tbEndTimer("RenderMotionBlur");
-@@ -1699,3 +1709,4 @@ Idle(void *arg)
+@@ -1699,3 +1713,4 @@ Idle(void *arg)
  		tbStartTimer(0, "Render2dStuff");
 -		Render2dStuff();
 +		if(!PORTAL_VIEW)
 +			Render2dStuff();
  		tbEndTimer("Render2dStuff");
-@@ -1718,3 +1729,4 @@ Idle(void *arg)
+@@ -1718,3 +1733,4 @@ Idle(void *arg)
  	tbStartTimer(0, "RenderMenus");
 -	RenderMenus();
 +	if(!PORTAL_VIEW)
 +		RenderMenus();
  	tbEndTimer("RenderMenus");
-@@ -1727,3 +1739,4 @@ Idle(void *arg)
+@@ -1727,3 +1743,4 @@ Idle(void *arg)
  	tbStartTimer(0, "DoFade");
 -	DoFade();
 +	if(!PORTAL_VIEW)
 +		DoFade();
  	tbEndTimer("DoFade");
-@@ -1731,3 +1744,4 @@ Idle(void *arg)
+@@ -1731,3 +1748,4 @@ Idle(void *arg)
  	tbStartTimer(0, "Render2dStuff-Fade");
 -	Render2dStuffAfterFade();
 +	if(!PORTAL_VIEW)

@@ -27,6 +27,9 @@ bool TurnPlayer(float radians);
 // Turns the player only, leaving the camera where it is.
 void SetPlayerHeading(float radians);
 
+// Whether the player's character is drawn.
+void SetPlayerVisible(bool is_visible);
+
 // How fast the player is going: 0 standing, 1 walking, 2 running.
 float PlayerGait();
 void SetPlayerGait(float gait);

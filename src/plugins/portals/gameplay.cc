@@ -53,6 +53,15 @@ constexpr float kReturnBefore = 1.0f;
 // Beyond this a guest is paused and its doorway not drawn.
 constexpr float kActiveDistance = 80.0f;
 constexpr float kMaxStepSeconds = 0.1f;
+// Whoever walks through a doorway comes out at least this far past it, so a
+// small step back or a settling body does not send them straight through again.
+constexpr float kClearOfDoorway = 0.4f;
+// How loud the guest the player is in plays. Test runs happen unattended.
+#ifdef MULTIVERSE_TEST_HARNESS
+constexpr float kInsideGain = 0.0f;
+#else
+constexpr float kInsideGain = 1.0f;
+#endif
 
 IDirect3DDevice9* Device() {
   return *core::FromAddress<IDirect3DDevice9**>(sa::address::kD3D9Device);
@@ -81,6 +90,20 @@ Vector3 Beyond(const portal::Anchor& anchor, float metres) {
   const Vector3 forward = portal::Facing(anchor.heading);
   return {anchor.floor.x + forward.x * metres,
           anchor.floor.y + forward.y * metres, anchor.floor.z + kBodyHeight};
+}
+
+// Moves `player` on along `heading` until they are clear of the doorway there.
+void StepClear(multiverse::PlayerState& player, const portal::Anchor& door,
+               float heading) {
+  const Vector3 onward = portal::Facing(heading);
+  const float past = (player.position[0] - door.floor.x) * onward.x +
+                     (player.position[1] - door.floor.y) * onward.y;
+  const bool is_clear = past >= kClearOfDoorway;
+  if (is_clear) {
+    return;
+  }
+  player.position[0] += onward.x * (kClearOfDoorway - past);
+  player.position[1] += onward.y * (kClearOfDoorway - past);
 }
 
 multiverse::PlayerState Pose(const Vector3& position, float heading) {
@@ -147,13 +170,14 @@ portal::Portal MakeDoor(const Session& session, std::size_t index,
 
 void Enter(Session& session, World& world, const portal::Portal& door,
            const core::View& view) {
-  const multiverse::PlayerState arrival =
-      portal::ToGuest(door, HostPlayer(view));
+  multiverse::PlayerState arrival = portal::ToGuest(door, HostPlayer(view));
+  StepClear(arrival, door.guest, door.guest.heading);
   session.inside_door = door;
   world.guest_player = PositionOf(arrival);
   world.guest.PlacePlayer(arrival);
   session.inside = &world;
   sa::FreezePlayer(true);
+  sa::SetPlayerVisible(false);
   core::Log("player entered %ls", world.paths.engine.filename().c_str());
 }
 
@@ -161,10 +185,13 @@ void Enter(Session& session, World& world, const portal::Portal& door,
 void Leave(Session& session, const multiverse::PlayerState& guest_player) {
   World& world = *session.inside;
   const portal::Portal& door = session.inside_door;
-  const multiverse::PlayerState out = portal::ToHost(door, guest_player);
+  multiverse::PlayerState out = portal::ToHost(door, guest_player);
+  StepClear(out, door.host, door.host.heading + std::numbers::pi_v<float>);
   const portal::Anchor& guest = door.guest;
   world.guest.PlacePlayer(Pose(Beyond(guest, -kWaitingBefore), guest.heading));
   sa::FreezePlayer(false);
+  sa::SetPlayerVisible(true);
+  sa::ReleaseCamera();
   const Vector3 back = PositionOf(out);
   if (sa::TeleportPlayer(back)) {
     const Vector3 look = {out.camera_forward[0], out.camera_forward[1],
@@ -190,8 +217,9 @@ void Abandon(Session& session) {
 void PlayInside(Session& session, float seconds) {
   World& world = *session.inside;
   sa::FreezePlayer(true);  // Scripts may hand control back.
+  sa::SetPlayerVisible(false);  // Or CJ shows in the doorway back.
   const multiverse::InputFrame input = sa::ReadInput(GameWindow());
-  world.guest.Step(seconds, {}, 1.0f, &input);
+  world.guest.Step(seconds, {}, kInsideGain, &input, &session.inside_door);
   if (!world.guest.IsRunning()) {
     Abandon(session);
     return;
@@ -210,6 +238,15 @@ void PlayInside(Session& session, float seconds) {
     return;
   }
   world.guest_player = now;
+  // Look at San Andreas from where the guest's camera stands, for the picture
+  // in the doorway back.
+  const multiverse::PlayerState seen =
+      portal::ToHost(session.inside_door, player);
+  const Vector3 eye = {seen.camera_position[0], seen.camera_position[1],
+                       seen.camera_position[2]};
+  sa::HoldCamera(
+      eye, {eye.x + seen.camera_forward[0], eye.y + seen.camera_forward[1],
+            eye.z + seen.camera_forward[2]});
 }
 
 // One frame on Grove Street: each doorway in sight shows its world.
@@ -298,6 +335,10 @@ void MultiverseGameplayFrame(Session* session) {
 }
 
 void MultiverseGameplayAfterWorld(Session* session) {
+  if (session->inside) {
+    session->inside->guest.CaptureExitPicture();
+    return;
+  }
   for (const auto& world : session->worlds) {
     const bool is_door_shown = world->is_visible && world->door;
     if (is_door_shown) {

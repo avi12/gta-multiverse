@@ -90,7 +90,35 @@ void KeepingState(IDirect3DDevice9* device, Draw draw) {
   state->Release();
 }
 
+Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+  return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
+          lhs.x * rhs.y - lhs.y * rhs.x};
+}
+
+float Dot(const Vector3& lhs, const Vector3& rhs) {
+  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
+}
+
 }  // namespace
+
+void UseView(IDirect3DDevice9* device, const View& view, float aspect,
+             float near_clip, float far_clip) {
+  const Vector3 right = Cross(view.forward, view.up);
+  const Vector3& upward = view.up;
+  const Vector3& forward = view.forward;
+  const Vector3& eye = view.position;
+  const D3DMATRIX look = {
+      {{right.x, upward.x, forward.x, 0, right.y, upward.y, forward.y, 0,
+        right.z, upward.z, forward.z, 0, -Dot(right, eye), -Dot(upward, eye),
+        -Dot(forward, eye), 1}}};
+  const float y_scale = 1.0f / view.tan_half_vertical_fov;
+  const float x_scale = y_scale / aspect;
+  const float depth = far_clip / (far_clip - near_clip);
+  const D3DMATRIX lens = {{{x_scale, 0, 0, 0, 0, y_scale, 0, 0, 0, 0, depth, 1,
+                            0, 0, -near_clip * depth, 0}}};
+  device->SetTransform(D3DTS_VIEW, &look);
+  device->SetTransform(D3DTS_PROJECTION, &lens);
+}
 
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
                 IDirect3DTexture9* guest_frame) {

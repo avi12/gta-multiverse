@@ -11,10 +11,10 @@ index e8689b3..d009d43 100644
 +    add_subdirectory("${MULTIVERSE_LIBRW_DIR}" "${CMAKE_BINARY_DIR}/librw")
  else()
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 6c8ab28..e985df3 100644
+index 6c8ab28..fe3d46f 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -22,5 +22,19 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
+@@ -22,5 +22,29 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
  
 -add_executable(${EXECUTABLE} WIN32
 -    ${${PROJECT}_SOURCES}
@@ -24,9 +24,19 @@ index 6c8ab28..e985df3 100644
 +
 +if(${PROJECT}_MULTIVERSE_GUEST)
 +    file(GLOB MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
++    set(MULTIVERSE_SHARED_SOURCES
++        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
++        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")
++    set_source_files_properties(
++        "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/exit_door.cpp"
++        ${MULTIVERSE_SHARED_SOURCES}
++        PROPERTIES COMPILE_OPTIONS "/std:c++20")
++    set_source_files_properties(${MULTIVERSE_SHARED_SOURCES} PROPERTIES
++        COMPILE_DEFINITIONS NOMINMAX)
 +    add_library(${EXECUTABLE} SHARED
 +        ${${PROJECT}_SOURCES}
 +        ${MULTIVERSE_GUEST_SOURCES}
++        ${MULTIVERSE_SHARED_SOURCES}
 +    )
 +    set_target_properties(${EXECUTABLE} PROPERTIES OUTPUT_NAME "multiverse_${EXECUTABLE}")
 +    target_compile_definitions(${EXECUTABLE} PRIVATE MULTIVERSE_GUEST GTA_MULTIVERSE_ENGINE_EXPORTS)

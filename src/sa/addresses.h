@@ -8,6 +8,8 @@
 #ifndef GTA_MULTIVERSE_SRC_SA_ADDRESSES_H_
 #define GTA_MULTIVERSE_SRC_SA_ADDRESSES_H_
 
+#include <cstdint>
+
 #include "core/patch.h"
 
 namespace multiverse::sa::address {
@@ -186,6 +188,15 @@ inline constexpr Address kCameraBehindPlayer = 0x50BD40;
 // (sdk CCamera.cpp).
 inline constexpr Address kTheCamera = 0xB6F028;
 inline constexpr Address kCameraFade = 0x50AC20;
+// CCamera::SetCamPositionForFixedMode(source, up offset),
+// TakeControlNoEntity(target, switch type, controller) and
+// RestoreWithJumpCut() (sdk CCamera.cpp).
+inline constexpr Address kCameraSetFixedPosition = 0x50BEC0;
+inline constexpr Address kCameraTakeControl = 0x50C8B0;
+inline constexpr Address kCameraRestore = 0x50BAB0;
+// CEntity's flag bits, and the one that has it drawn (sdk CEntity.h).
+inline constexpr int kEntityFlagsOffset = 0x1C;
+inline constexpr std::uint32_t kEntityVisibleFlag = 0x80;
 
 }  // namespace multiverse::sa::address
 

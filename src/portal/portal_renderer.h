@@ -16,6 +16,12 @@ namespace multiverse::portal {
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
                 IDirect3DTexture9* guest_frame);
 
+// Sets the fixed-function view and projection transforms for `view`, matching
+// a frame `aspect` times as wide as high, so DrawPortal can be called where the
+// scene itself was not drawn that way.
+void UseView(IDirect3DDevice9* device, const View& view, float aspect,
+             float near_clip, float far_clip);
+
 // Covers the whole render target with the guest frame, for a player who has
 // walked into that world. Leaves the device state as it found it.
 void DrawFullScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame);

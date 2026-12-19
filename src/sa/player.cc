@@ -89,6 +89,17 @@ void SetPlayerHeading(float radians) {
                              address::kPedHeadingGoalOffset) = radians;
 }
 
+void SetPlayerVisible(bool is_visible) {
+  const auto* player = static_cast<const char*>(LocalPlayer());
+  if (!player) {
+    return;
+  }
+  auto* flags = core::FromAddress<std::uint32_t*>(core::AddressOf(player) +
+                                                  address::kEntityFlagsOffset);
+  *flags = is_visible ? *flags | address::kEntityVisibleFlag
+                      : *flags & ~address::kEntityVisibleFlag;
+}
+
 float PlayerGait() {
   const float* blend = MoveBlend();
   return blend ? *blend : 0.0f;

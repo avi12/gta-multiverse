@@ -10,6 +10,7 @@
 #include <filesystem>
 
 #include "engine_api/engine_api.h"
+#include "portal/portal_math.h"
 
 namespace multiverse::portal {
 
@@ -34,7 +35,12 @@ class GuestWorld {
 
   // Advances and renders one guest frame. A guest that faults is abandoned.
   void Step(float dt_seconds, const multiverse::CameraOverride& camera,
-            float audio_gain, const multiverse::InputFrame* input = nullptr);
+            float audio_gain, const multiverse::InputFrame* input = nullptr,
+            const Portal* exit_door = nullptr);
+
+  // Takes what the host has rendered so far as the picture the exit door of
+  // the next Step shows.
+  void CaptureExitPicture();
 
   // Moves the guest's player; only meaningful once IsReady.
   void PlacePlayer(const multiverse::PlayerState& player);
@@ -71,6 +77,8 @@ class GuestWorld {
   IDirect3DDevice9* device_ = nullptr;
   IDirect3DTexture9* target_ = nullptr;
   IDirect3DSurface9* depth_ = nullptr;
+  IDirect3DTexture9* exit_picture_ = nullptr;
+  bool has_exit_picture_ = false;
   IDirect3DStateBlock9* host_state_ = nullptr;
   UINT width_ = 0;
   UINT height_ = 0;

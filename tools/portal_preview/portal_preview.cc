@@ -53,6 +53,9 @@ struct Vertex {
 };
 constexpr DWORD kVertexFormat = D3DFVF_XYZ | D3DFVF_DIFFUSE;
 
+constexpr float kNearClip = 0.3f;
+constexpr float kFarClip = 500.0f;
+
 struct Shot {
   const char* name;
   Vector3 eye;
@@ -77,10 +80,6 @@ Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
           lhs.x * rhs.y - lhs.y * rhs.x};
 }
 
-float Dot(const Vector3& lhs, const Vector3& rhs) {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
 portal::View ViewOf(const Shot& shot) {
   portal::View view = {};
   view.position = shot.eye;
@@ -91,26 +90,6 @@ portal::View ViewOf(const Shot& shot) {
   view.up = Normalize(view.up);
   view.tan_half_vertical_fov = kTanHalfFov;
   return view;
-}
-
-void SetCamera(IDirect3DDevice9* device, const portal::View& view) {
-  const Vector3 right = Cross(view.forward, view.up);
-  const Vector3& upward = view.up;
-  const Vector3& forward = view.forward;
-  const Vector3& eye = view.position;
-  const D3DMATRIX look = {
-      {{right.x, upward.x, forward.x, 0, right.y, upward.y, forward.y, 0,
-        right.z, upward.z, forward.z, 0, -Dot(right, eye), -Dot(upward, eye),
-        -Dot(forward, eye), 1}}};
-  constexpr float kNear = 0.3f;
-  constexpr float kFar = 500.0f;
-  const float y_scale = 1.0f / view.tan_half_vertical_fov;
-  const float x_scale = y_scale * kHeight / kWidth;
-  const float depth = kFar / (kFar - kNear);
-  const D3DMATRIX lens = {{{x_scale, 0, 0, 0, 0, y_scale, 0, 0, 0, 0, depth, 1,
-                            0, 0, -kNear * depth, 0}}};
-  device->SetTransform(D3DTS_VIEW, &look);
-  device->SetTransform(D3DTS_PROJECTION, &lens);
 }
 
 void Quad(IDirect3DDevice9* device, const std::array<Vector3, 4>& corners,
@@ -262,7 +241,8 @@ int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
     device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,
                   D3DCOLOR_XRGB(120, 160, 220), 1.0f, 0);
     device->BeginScene();
-    SetCamera(device, view);
+    portal::UseView(device, view, static_cast<float>(kWidth) / kHeight,
+                    kNearClip, kFarClip);
     DrawScene(device);
     for (const auto& guest : guests) {
       portal::DrawPortal(device, guest->door, guest->world.Target());

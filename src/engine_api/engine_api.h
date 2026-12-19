@@ -23,7 +23,7 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 5;
+constexpr uint32_t kEngineApiVersion = 6;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -74,13 +74,24 @@ struct InitParams {
   uint32_t streaming_budget_mb;
 };
 
+// The doorway back to the host, standing in the guest world.
+struct ExitDoor {
+  float floor[3];
+  float heading;  // The way someone walks out through it.
+  float width;
+  float height;
+  // The host world as seen by the guest's camera, the size of its target.
+  IDirect3DTexture9* picture;
+};
+
 struct StepParams {
   float dt_seconds;           // Host clock step; guests run no frame limiter.
   IDirect3DTexture9* target;  // Same objects as InitParams.
   IDirect3DSurface9* depth;
   const InputFrame* input;
   const CameraOverride* camera;
-  float audio_gain;  // 0..1, set from the distance to the portal.
+  float audio_gain;           // 0..1, set from the distance to the portal.
+  const ExitDoor* exit_door;  // Null when there is none to draw.
 };
 
 // The guest's player and the camera following them, in the guest world's
