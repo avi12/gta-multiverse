@@ -125,6 +125,16 @@ multiverse::PlayerState HostPlayer(const core::View& view) {
   return player;
 }
 
+// Stands the bridge's doorway while its peer is there.
+void ShowBridge(Session& session, const core::View& view) {
+  const bool is_wanted =
+      session.hubs[kHostPlace].is_placed && session.bridge.Connect();
+  if (is_wanted) {
+    session.bridge.Update(Device(), BridgeAnchor(session), view,
+                          sa::PlayerPosition(), sa::PlayerHeading());
+  }
+}
+
 void PlayInHost(Session& session, float seconds) {
   const Vector3 before = session.last_position;
   const Vector3 position = sa::PlayerPosition();
@@ -154,6 +164,7 @@ void PlayInHost(Session& session, float seconds) {
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view->forward);
   }
+  ShowBridge(session, *view);
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     const bool is_shut =
         !IsOpen(session, i_place) || !session.hubs[kHostPlace].is_placed;
@@ -308,6 +319,7 @@ void Play(Session& session, float seconds) {
   for (Hub& hub : session.hubs) {
     hub.is_shown = false;
   }
+  session.bridge.Hide();
   SettleFloors(session);
   if (World* current = GuestAt(session, session.inside)) {
     PlayInGuest(session, *current, seconds);
@@ -327,6 +339,7 @@ void DrawInHostWorld(Session& session) {
     }
     return;
   }
+  session.bridge.Draw(Device());
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     if (session.hubs[i_place].is_shown) {
       portal::DrawPortal(Device(), Link(session, kHostPlace, i_place),

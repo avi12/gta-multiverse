@@ -72,6 +72,12 @@ void MultiverseGameplayFrame(void* state) {
   using multiverse::portals::Device;
   Session& session = StateOf(state);
   const float seconds = multiverse::portals::SecondsSinceLastFrame(session);
+  // Or the game's device reset would fail on the bridge's textures.
+  const bool is_device_lost =
+      Device() != nullptr && Device()->TestCooperativeLevel() != D3D_OK;
+  if (is_device_lost) {
+    session.bridge.ReleaseDevice();
+  }
   const bool is_outside_game =
       Device() == nullptr || *multiverse::core::FromAddress<const int*>(
                                  multiverse::sa::address::kGameState) !=

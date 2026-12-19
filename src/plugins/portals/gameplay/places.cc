@@ -34,18 +34,48 @@ std::size_t DoorSlot(std::size_t from, std::size_t to) {
   return is_after ? to - 1 : to;
 }
 
-portal::Anchor DoorAnchor(const Session& session, std::size_t from,
-                          std::size_t to) {
+namespace {
+
+// The doorway `slot` places along `from`'s row, standing at `floor`.
+portal::Anchor RowAnchor(const Session& session, std::size_t from,
+                         std::size_t slot, std::optional<float> floor) {
   const portal::Anchor& centre = session.hubs[from].centre;
   const float spacing = portal::kDoorwayWidth + kDoorwayGap;
   const float middle = static_cast<float>(session.worlds.size() - 1) / 2.0f;
-  const float right =
-      (static_cast<float>(DoorSlot(from, to)) - middle) * spacing;
+  const float right = (static_cast<float>(slot) - middle) * spacing;
   const portal::Vector3 forward = portal::Facing(centre.heading);
-  return {
-      {centre.floor.x + forward.y * right, centre.floor.y - forward.x * right,
-       session.hubs[from].floors[to].value_or(centre.floor.z)},
-      centre.heading};
+  return {{centre.floor.x + forward.y * right,
+           centre.floor.y - forward.x * right, floor.value_or(centre.floor.z)},
+          centre.heading};
+}
+
+// `ground`, if it is near enough to a row's to be where a doorway stands.
+std::optional<float> Believable(const Hub& hub, std::optional<float> ground) {
+  const bool is_believable =
+      ground && std::abs(*ground - hub.centre.floor.z) < kGroundReach;
+  return is_believable ? ground : std::nullopt;
+}
+
+}  // namespace
+
+portal::Anchor DoorAnchor(const Session& session, std::size_t from,
+                          std::size_t to) {
+  return RowAnchor(session, from, DoorSlot(from, to),
+                   session.hubs[from].floors[to]);
+}
+
+portal::Anchor BridgeAnchor(Session& session) {
+  Hub& hub = session.hubs[kHostPlace];
+  // One past the last guest's, so the others stay where they are.
+  const std::size_t slot = session.worlds.size();
+  if (!hub.bridge_floor) {
+    const portal::Anchor door =
+        RowAnchor(session, kHostPlace, slot, std::nullopt);
+    hub.bridge_floor =
+        Believable(hub, sa::GroundHeight({door.floor.x, door.floor.y,
+                                          door.floor.z + kGroundSearchAbove}));
+  }
+  return RowAnchor(session, kHostPlace, slot, hub.bridge_floor);
 }
 
 portal::Portal Link(const Session& session, std::size_t from, std::size_t to) {
@@ -79,6 +109,7 @@ void PlaceHub(Session& session, std::size_t place, const portal::Vector3& feet,
       heading};
   hub.is_placed = true;
   hub.floors = {};
+  hub.bridge_floor.reset();
   core::Log("doorways of world %zu at %.1f %.1f %.1f", place,
             hub.centre.floor.x, hub.centre.floor.y, hub.centre.floor.z);
 }
@@ -92,11 +123,9 @@ void SettleFloor(Session& session, std::size_t from, std::size_t to) {
   const portal::Vector3 above = {door.floor.x, door.floor.y,
                                  hub.centre.floor.z + kGroundSearchAbove};
   World* world = GuestAt(session, from);
-  const std::optional<float> ground =
-      world ? world->guest.GroundHeight(above) : sa::GroundHeight(above);
-  const bool is_believable =
-      ground && std::abs(*ground - hub.centre.floor.z) < kGroundReach;
-  if (is_believable) {
+  const std::optional<float> ground = Believable(
+      hub, world ? world->guest.GroundHeight(above) : sa::GroundHeight(above));
+  if (ground) {
     hub.floors[to] = ground;
     core::Log("doorway of world %zu into %zu stands at %.2f", from, to,
               *ground);

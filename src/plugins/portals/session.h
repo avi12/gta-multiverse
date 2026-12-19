@@ -13,6 +13,7 @@
 #include <optional>
 #include <vector>
 
+#include "plugins/portals/gameplay/bridge/doorway.h"
 #include "portal/guest_world.h"
 #include "portal/portal_math.h"
 
@@ -33,6 +34,7 @@ struct Hub {
   portal::Anchor centre = {};
   // The ground under the doorway to each place, once its world has told it.
   std::array<std::optional<float>, kMaxPlaces> floors = {};
+  std::optional<float> bridge_floor;  // Under the bridge's doorway.
   bool is_placed = false;
   bool is_shown = false;  // Its world was drawn for a doorway this frame.
   core::View view = {};   // The camera that drawing was for.
@@ -48,6 +50,7 @@ struct Session {
   std::optional<Resume> resume;
   std::vector<std::unique_ptr<World>> worlds;
   std::array<Hub, kMaxPlaces> hubs = {};
+  BridgeDoorway bridge;
   std::size_t inside = kHostPlace;     // The world the player is in.
   portal::Vector3 last_position = {};  // Theirs, in that world.
   LARGE_INTEGER last_tick = {};

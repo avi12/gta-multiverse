@@ -1,0 +1,187 @@
+// The poses sent are San Andreas world coordinates and axes; the peer maps
+// them into its own world.
+
+#include "plugins/portals/gameplay/bridge/doorway.h"
+
+#include <cmath>
+#include <optional>
+#include <string>
+
+#include "bridge/channel.h"
+#include "bridge/protocol.h"
+#include "bridge/region_name.h"
+#include "core/files/log.h"
+#include "portal/portal_renderer.h"
+
+namespace multiverse::portals {
+namespace {
+
+constexpr std::uint64_t kProbeMs = 1000;
+// A peer that has sent nothing for this long is not publishing.
+constexpr std::uint64_t kPictureLifeMs = 2000;
+constexpr float kFarPlane = 1000.0f;
+
+// Whether the peer's process has ended. One yet to join has not.
+bool HasPeerExited(const bridge::SharedRegion& region) {
+  const DWORD id =
+      region.ChannelOf(bridge::Side::kPeer).writer_process_id.load();
+  const bool has_joined = id != 0;
+  if (!has_joined) {
+    return false;
+  }
+  const bridge::UniqueHandle process(OpenProcess(SYNCHRONIZE, FALSE, id));
+  if (!process) {
+    return GetLastError() == ERROR_INVALID_PARAMETER;  // No such process.
+  }
+  return WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0;
+}
+
+bridge::Vector3 ToBridge(const core::Vector3& vector) {
+  return {vector.x, vector.y, vector.z};
+}
+
+}  // namespace
+
+bool BridgeDoorway::Connect() {
+  const std::uint64_t now = GetTickCount64();
+  const bool is_due = now - last_probe_ >= kProbeMs;
+  if (!is_due) {
+    return region_ != nullptr;
+  }
+  last_probe_ = now;
+  if (region_) {
+    if (HasPeerExited(*region_)) {
+      core::Log("bridge: the peer has gone");
+      ReleaseDevice();
+      region_.reset();
+    }
+    return region_ != nullptr;
+  }
+  if (!bridge::SharedRegion::Exists(bridge::kRegionName)) {
+    return false;
+  }
+  auto region = std::make_unique<bridge::SharedRegion>();
+  std::string error;
+  if (!region->Open(bridge::kRegionName, error)) {
+    if (!has_logged_failure_) {
+      core::Log("bridge: %s", error.c_str());
+      has_logged_failure_ = true;
+    }
+    return false;
+  }
+  // A region left by a dead peer, held open by someone else.
+  if (HasPeerExited(*region)) {
+    return false;
+  }
+  region->ChannelOf(bridge::Side::kHost)
+      .writer_process_id.store(GetCurrentProcessId());
+  region_ = std::move(region);
+  // Unlike a count from 1, never taken for a request of an earlier DLL.
+  LARGE_INTEGER ticks = {};
+  QueryPerformanceCounter(&ticks);
+  frame_id_ = static_cast<std::uint64_t>(ticks.QuadPart);
+  core::Log("bridge: a peer is there");
+  return true;
+}
+
+void BridgeDoorway::SendPose(const core::View& view,
+                             const core::Vector3& player, float heading) {
+  requests_[++frame_id_ % kRequestCount] = {frame_id_, view};
+  LARGE_INTEGER ticks = {};
+  QueryPerformanceCounter(&ticks);
+  const portal::Portal here = {.host = door_};
+  const bridge::Pose pose = {
+      .frame_id = frame_id_,
+      .timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart),
+      .camera_position = ToBridge(view.position),
+      .camera_right = ToBridge(core::Cross(view.forward, view.up)),
+      .camera_up = ToBridge(view.up),
+      .camera_forward = ToBridge(view.forward),
+      .player_position = ToBridge(player),
+      .player_heading = heading,
+      .vertical_fov = 2.0f * std::atan(view.tan_half_vertical_fov),
+      .near_plane = portal::GuestCamera(here, view).near_clip,
+      .far_plane = kFarPlane};
+  bridge::WritePose(region_->ChannelOf(bridge::Side::kHost), pose);
+  region_->Signal(bridge::Side::kHost);
+}
+
+bool BridgeDoorway::Upload(IDirect3DDevice9* device, std::uint32_t slot) {
+  // Copied once, then checked: the peer may write anything, at any time.
+  const bridge::PictureInfo info =
+      region_->ChannelOf(bridge::Side::kPeer).pictures[slot];
+  const bool is_new = info.frame_id != picture_id_;
+  const Request& request = requests_[info.answered_frame_id % kRequestCount];
+  const bool is_answer =
+      info.answered_frame_id != 0 && request.frame_id == info.answered_frame_id;
+  const bool is_sound = info.width != 0 && info.width <= bridge::kMaxWidth &&
+                        info.height != 0 && info.height <= bridge::kMaxHeight &&
+                        info.pitch == info.width * bridge::kBytesPerPixel;
+  const bool is_wanted = is_new && is_answer && is_sound;
+  if (!is_wanted) {
+    return false;
+  }
+  const bool is_resized =
+      !transfer_ || info.width != width_ || info.height != height_;
+  if (is_resized) {
+    auto transfer = std::make_unique<bridge::D3d9Transfer>();
+    if (FAILED(transfer->Create(device, info.width, info.height))) {
+      return false;
+    }
+    transfer_ = std::move(transfer);
+    width_ = info.width;
+    height_ = info.height;
+    picture_time_ = 0;  // The new texture holds nothing yet.
+  }
+  if (FAILED(transfer_->Upload(region_->Pixels(bridge::Side::kPeer, slot)))) {
+    return false;
+  }
+  picture_id_ = info.frame_id;
+  picture_view_ = request.view;
+  return true;
+}
+
+void BridgeDoorway::TakePicture(IDirect3DDevice9* device) {
+  bridge::Channel& incoming = region_->ChannelOf(bridge::Side::kPeer);
+  const std::optional<std::uint32_t> slot = bridge::AcquirePicture(incoming);
+  if (!slot) {
+    return;
+  }
+  if (Upload(device, *slot)) {
+    picture_time_ = GetTickCount64();
+  }
+  bridge::ReleasePicture(incoming);
+}
+
+void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
+                           const core::View& view, const core::Vector3& player,
+                           float heading) {
+  if (!region_) {
+    return;
+  }
+  door_ = door;
+  eye_ = view;
+  SendPose(view, player, heading);
+  TakePicture(device);
+  const bool is_publishing =
+      picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
+  is_shown_ = is_publishing;
+}
+
+void BridgeDoorway::Draw(IDirect3DDevice9* device) const {
+  const portal::Portal here = {.host = door_};
+  const bool is_drawn = is_shown_ && transfer_ && portal::IsInFront(here, eye_);
+  if (is_drawn) {
+    portal::DrawPortal(device, here, {transfer_->Texture(), picture_view_},
+                       eye_.position);
+  }
+}
+
+void BridgeDoorway::ReleaseDevice() {
+  transfer_.reset();
+  picture_id_ = 0;
+  picture_time_ = 0;
+  is_shown_ = false;
+}
+
+}  // namespace multiverse::portals
