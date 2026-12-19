@@ -11,7 +11,6 @@
 #include <cstring>
 
 #include "bridge/depth_block.h"
-#include "portal/widen_near.h"
 
 namespace multiverse::portal {
 namespace {
@@ -26,9 +25,6 @@ constexpr float kFarthest = 500.0f;
 constexpr float kHalf = 0.5f;
 // Rays this many times nearer than their neighbours are an object's edge.
 constexpr float kEdgeRatio = 1.5f;
-// How many rays to each side a near thing is widened by: a pole the rays hit is
-// narrower than the pole in the picture.
-constexpr int kWidenRadius = 2;
 constexpr DWORD kStencilMark = 1;
 
 struct ScreenPoint {
@@ -235,12 +231,7 @@ void DepthFrame::Poll() {
   const bool is_whole =
       block_->sequence.load(std::memory_order_relaxed) == sequence;
   if (is_whole) {
-    for (float& value : metres) {
-      const bool is_sky = value <= 0.0f;
-      value = is_sky ? 0.0f : 1.0f / value;
-    }
-    WidenNear(metres, bridge::kDepthColumns, kWidenRadius);
-    nearness_ = std::move(metres);
+    metres_ = std::move(metres);
     sequence_ = sequence;
     frame_id_ = frame_id;
   }
@@ -251,7 +242,7 @@ void DepthFrame::Poll() {
 // object wins, so that it keeps its shape instead of stretching into what is
 // behind it.
 float DepthFrame::At(float across, float down) const {
-  const bool is_empty = nearness_.empty();
+  const bool is_empty = metres_.empty();
   if (is_empty) {
     return 0.0f;
   }
@@ -278,8 +269,11 @@ float DepthFrame::At(float across, float down) const {
 }
 
 float DepthFrame::Nearness(int column, int row) const {
-  return nearness_[static_cast<std::size_t>(row) * bridge::kDepthColumns +
-                   static_cast<std::size_t>(column)];
+  const float metres =
+      metres_[static_cast<std::size_t>(row) * bridge::kDepthColumns +
+              static_cast<std::size_t>(column)];
+  const bool is_sky = metres <= 0.0f;
+  return is_sky ? 0.0f : 1.0f / metres;
 }
 
 void DrawDepthMesh(IDirect3DDevice9* device, const Portal& portal,
