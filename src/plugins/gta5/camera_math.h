@@ -14,7 +14,7 @@ namespace multiverse::gta5 {
 // Franklin's aunt's house). Both worlds are metres, x east, y north, z up, so
 // the mapping only moves.
 inline constexpr bridge::Vector3 kDoorwayAnchor = {
-    .x = -18.0F, .y = -1456.0F, .z = 30.5F};
+    .x = -18.0F, .y = -1456.0F, .z = 29.47F};  // z: the pavement.
 
 // SET_CAM_ROT's angles in degrees, for rotation order 2.
 struct Rotation {
