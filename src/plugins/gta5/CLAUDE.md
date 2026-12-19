@@ -16,7 +16,7 @@ when no new pose arrives for 500 ms or F8 turns it off.
 - While driven, each frame carries a stamp of the host frame it shows
   (`bridge/stamp/frame_stamp.h`), which `src/capture` reads and covers.
 - While driven the HUD is hidden, streaming focus follows the camera and the
-  player is frozen.
+  player is frozen and hidden.
 - The log is `multiverse_gta5.log` in that folder too.
 - Hot swap: `tools\gta5\build.cmd gameplay` puts the DLL in
   `%LOCALAPPDATA%\gta-multiverse\gta5`, where the loader watches (the game locks

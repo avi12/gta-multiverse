@@ -27,6 +27,8 @@ void ScriptedCamera::Drive(const CameraShot& shot) {
     // Streaming leaves the player, who must not fall through unloaded ground.
     player_ = PLAYER::PLAYER_PED_ID();
     ENTITY::FREEZE_ENTITY_POSITION(player_, TRUE);
+    // The camera stands where they may: they are not part of the view.
+    ENTITY::SET_ENTITY_VISIBLE(player_, FALSE, FALSE);
     core::Log("gta5: camera driven by the bridge");
   }
 
@@ -40,9 +42,6 @@ void ScriptedCamera::Drive(const CameraShot& shot) {
   STREAMING::_SET_FOCUS_AREA(x, y, z, 0.0F, 0.0F, 0.0F);
   STREAMING::REQUEST_COLLISION_AT_COORD(x, y, z);
   UI::HIDE_HUD_AND_RADAR_THIS_FRAME();
-  // The camera stands where the player may: they are not part of the view. Lasts
-  // this frame only, so nothing needs putting back.
-  NETWORK::SET_ENTITY_LOCALLY_INVISIBLE(player_);
 }
 
 void ScriptedCamera::Release() {
@@ -55,6 +54,7 @@ void ScriptedCamera::Release() {
   CAM::DESTROY_CAM(camera_, FALSE);
   STREAMING::CLEAR_FOCUS();
   ENTITY::FREEZE_ENTITY_POSITION(player_, FALSE);
+  ENTITY::SET_ENTITY_VISIBLE(player_, TRUE, FALSE);
   camera_ = 0;
   core::Log("gta5: camera released");
 }
