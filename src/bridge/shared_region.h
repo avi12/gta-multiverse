@@ -31,6 +31,9 @@ struct ViewUnmapper {
 
 class SharedRegion {
  public:
+  // Whether either side has created `name`'s region, without mapping it.
+  static bool Exists(const std::wstring& name);
+
   // False, with the reason in `error`, if the objects cannot be opened or
   // were laid out by another version.
   bool Open(const std::wstring& name, std::string& error);

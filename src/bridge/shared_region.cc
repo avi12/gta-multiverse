@@ -25,10 +25,20 @@ std::uint32_t IndexOf(Side side) {
   return static_cast<std::uint32_t>(side);
 }
 
+std::wstring VersionedName(const std::wstring& name) {
+  return name + L"_v" + std::to_wstring(kVersion);
+}
+
 }  // namespace
 
+bool SharedRegion::Exists(const std::wstring& name) {
+  const UniqueHandle mapping(
+      OpenFileMappingW(FILE_MAP_READ, FALSE, VersionedName(name).c_str()));
+  return mapping != nullptr;
+}
+
 bool SharedRegion::Open(const std::wstring& name, std::string& error) {
-  const std::wstring base = name + L"_v" + std::to_wstring(kVersion);
+  const std::wstring base = VersionedName(name);
   mapping_.reset(
       CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
                          static_cast<DWORD>(kRegionBytes), base.c_str()));
