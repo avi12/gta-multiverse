@@ -235,8 +235,11 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
     // San Andreas draws after this; its picture is taken then.
     const Vector3 eye = {camera.position[0], camera.position[1],
                          camera.position[2]};
-    sa::HoldCamera(eye, {eye.x + camera.forward[0], eye.y + camera.forward[1],
-                         eye.z + camera.forward[2]});
+    // What stands before the doorway would otherwise show inside it.
+    sa::HoldCamera(eye,
+                   {eye.x + camera.forward[0], eye.y + camera.forward[1],
+                    eye.z + camera.forward[2]},
+                   camera.near_clip);
     session.hubs[kHostPlace].is_shown = true;
   }
 }

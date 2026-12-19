@@ -13,7 +13,9 @@ namespace multiverse::sa {
 std::optional<core::View> ActiveCamera();
 
 // Holds the game's camera at `position`, looking at `target`, until released.
-void HoldCamera(const core::Vector3& position, const core::Vector3& target);
+// Nothing nearer than `near_clip` is drawn.
+void HoldCamera(const core::Vector3& position, const core::Vector3& target,
+                float near_clip);
 void ReleaseCamera();
 
 }  // namespace multiverse::sa

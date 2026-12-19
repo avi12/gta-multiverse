@@ -194,6 +194,8 @@ inline constexpr Address kCameraFade = 0x50AC20;
 inline constexpr Address kCameraSetFixedPosition = 0x50BEC0;
 inline constexpr Address kCameraTakeControl = 0x50C8B0;
 inline constexpr Address kCameraRestore = 0x50BAB0;
+// CCamera::SetNearClipScript(distance); a restore clears it (sdk CCamera.cpp).
+inline constexpr Address kCameraSetNearClip = 0x50BF90;
 // CEntity's flag bits, and the one that has it drawn (sdk CEntity.h).
 inline constexpr int kEntityFlagsOffset = 0x1C;
 inline constexpr std::uint32_t kEntityVisibleFlag = 0x80;

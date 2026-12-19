@@ -33,16 +33,20 @@ using SetFixedPositionFn = void(__thiscall*)(void*, const core::Vector3*,
 using TakeControlFn = void(__thiscall*)(void*, const core::Vector3*, short,
                                         int);
 using RestoreFn = void(__thiscall*)(void*);
+using SetNearClipFn = void(__thiscall*)(void*, float);
 
 }  // namespace
 
-void HoldCamera(const core::Vector3& position, const core::Vector3& target) {
+void HoldCamera(const core::Vector3& position, const core::Vector3& target,
+                float near_clip) {
   auto* const camera = core::FromAddress<void*>(address::kTheCamera);
   const core::Vector3 upright = {};
   core::FromAddress<SetFixedPositionFn>(address::kCameraSetFixedPosition)(
       camera, &position, &upright);
   core::FromAddress<TakeControlFn>(address::kCameraTakeControl)(
       camera, &target, kJumpCut, kScriptControl);
+  core::FromAddress<SetNearClipFn>(address::kCameraSetNearClip)(camera,
+                                                                near_clip);
 }
 
 void ReleaseCamera() {
