@@ -14,9 +14,11 @@ use windows::Win32::Graphics::Direct3D12::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32G8X24_TYPELESS;
 use windows::Win32::System::Memory::{PAGE_PROTECTION_FLAGS, PAGE_READWRITE, VirtualProtect};
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 use windows::core::Interface as _;
 
 use crate::readback::Slot;
+use crate::report;
 use crate::share::{self, Block, HEIGHT, WIDTH};
 
 type Barrier = unsafe extern "system" fn(*mut c_void, u32, *const D3D12_RESOURCE_BARRIER);
@@ -43,6 +45,12 @@ static FRAME_ID: AtomicU64 = AtomicU64::new(0);
 /// The widest screen-sized depth seen: smaller images are other passes, and a
 /// buffer made for one would overflow with a larger one.
 static WIDEST: AtomicU64 = AtomicU64::new(SCREEN_WIDTH);
+/// The images that could be the scene's, in the order first seen.
+static CANDIDATES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+/// Barriers that passed by since the awaited image was last copied.
+static MISSES: AtomicUsize = AtomicUsize::new(0);
+/// The awaited image is given up after this many, having perhaps gone.
+const PATIENCE: usize = 64;
 static COPIES: AtomicUsize = AtomicUsize::new(0);
 static SLOTS: [Mutex<Option<Slot>>; RING] = [const { Mutex::new(None) }; RING];
 
@@ -53,6 +61,16 @@ thread_local! {
 /// The host frame the game is now drawing for.
 pub(crate) fn set_frame(frame_id: u64) {
     FRAME_ID.store(frame_id, Ordering::Release);
+}
+
+/// Whether an image has the proportions of the primary display.
+fn is_shaped_like_display(width: u64, height: u32) -> bool {
+    // SAFETY: reads two system metrics; no preconditions.
+    let (across, down) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let (Ok(across), Ok(down)) = (u64::try_from(across), u64::try_from(down)) else {
+        return false;
+    };
+    width * down == u64::from(height) * across
 }
 
 /// The full-screen depth a barrier says is finished, and its state now.
@@ -71,9 +89,13 @@ fn finished(barrier: &D3D12_RESOURCE_BARRIER) -> Option<(&ID3D12Resource, D3D12_
     let resource = change.pResource.as_ref()?;
     // SAFETY: a resource named by a barrier is alive while it is recorded.
     let desc = unsafe { resource.GetDesc() };
-    let is_screen = desc.Width >= WIDEST.fetch_max(desc.Width, Ordering::Relaxed)
-        && desc.Format == DXGI_FORMAT_R32G8X24_TYPELESS
+    let is_depth = desc.Format == DXGI_FORMAT_R32G8X24_TYPELESS
         && desc.Flags.0 & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL.0 != 0;
+    // Only an image that could be the screen's may raise the mark: shadow maps
+    // are wider still.
+    let is_screen = is_depth
+        && is_shaped_like_display(desc.Width, desc.Height)
+        && desc.Width >= WIDEST.fetch_max(desc.Width, Ordering::Relaxed);
     is_screen.then_some((resource, change.StateAfter))
 }
 
@@ -92,6 +114,26 @@ fn is_scene(sample: &dyn Fn(usize, usize) -> f32) -> bool {
     filled >= PROBES * PROBES / 4
 }
 
+/// Whether `source` is the image to copy next. Each candidate gets its turn:
+/// copying whichever comes by would fall into step with the game's frame and
+/// keep reading the same few.
+fn is_awaited(source: usize) -> bool {
+    let mut candidates = CANDIDATES.lock().unwrap_or_else(PoisonError::into_inner);
+    if !candidates.contains(&source) {
+        candidates.push(source);
+    }
+    let turn = COPIES.load(Ordering::Relaxed) % candidates.len();
+    if candidates.get(turn) == Some(&source) {
+        MISSES.store(0, Ordering::Relaxed);
+        return true;
+    }
+    if MISSES.fetch_add(1, Ordering::Relaxed) >= PATIENCE {
+        MISSES.store(0, Ordering::Relaxed);
+        COPIES.fetch_add(1, Ordering::Relaxed);
+    }
+    false
+}
+
 /// Publishes the oldest copy, then records the new one in its place.
 fn take(
     block: &Block,
@@ -99,7 +141,10 @@ fn take(
     source: &ID3D12Resource,
     state: D3D12_RESOURCE_STATES,
 ) {
-    let turn = COPIES.fetch_add(1, Ordering::Relaxed);
+    if !is_awaited(source.as_raw().addr()) {
+        return;
+    }
+    let turn = COPIES.load(Ordering::Relaxed);
     let Some(cell) = SLOTS.get(turn % RING) else {
         return;
     };
@@ -116,6 +161,7 @@ fn take(
     if let Some(slot) = &slot {
         slot.read(WIDTH, HEIGHT, |sample| {
             let is_drawn = is_scene(&sample);
+            report::image(slot.source, &sample, is_drawn);
             if is_drawn {
                 block.publish(slot.frame_id, sample);
             }
@@ -128,7 +174,9 @@ fn take(
         return;
     };
     slot.frame_id = frame_id;
+    slot.source = source.as_raw().addr();
     slot.record(list, source, state);
+    COPIES.fetch_add(1, Ordering::Relaxed);
     *cell.lock().unwrap_or_else(PoisonError::into_inner) = Some(slot);
 }
 

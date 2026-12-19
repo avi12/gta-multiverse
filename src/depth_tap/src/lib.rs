@@ -2,6 +2,7 @@
 
 mod hook;
 mod readback;
+mod report;
 pub mod share;
 
 /// Starts watching, once, and notes the host frame now being drawn. The DLL

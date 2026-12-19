@@ -21,6 +21,8 @@ pub(crate) struct Slot {
     footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
     bytes: usize,
     pub(crate) frame_id: u64,
+    /// The address of the image copied, to tell them apart in the log.
+    pub(crate) source: usize,
 }
 
 fn transition(
@@ -103,6 +105,7 @@ impl Slot {
             footprint,
             bytes: usize::try_from(total).unwrap_or_default(),
             frame_id: 0,
+            source: 0,
         }))
     }
 

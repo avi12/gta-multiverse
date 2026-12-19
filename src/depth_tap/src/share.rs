@@ -57,7 +57,7 @@ pub fn open() -> Result<&'static Block> {
             PAGE_READWRITE,
             0,
             bytes,
-            w!("Local\\gta_multiverse_depth_v3"),
+            w!("Local\\gta_multiverse_depth_v6"),
         )?
     };
     // SAFETY: the mapping is valid and at least the block's size.
