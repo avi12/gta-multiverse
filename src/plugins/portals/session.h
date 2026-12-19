@@ -21,7 +21,9 @@ namespace multiverse::portals {
 
 // Worlds are numbered: San Andreas first, then the guests in `worlds` order.
 constexpr std::size_t kHostPlace = 0;
-constexpr std::size_t kMaxPlaces = multiverse::kMaxDoors + 1;
+// San Andreas and the guests; each has a doorway to the others and the bridge's.
+constexpr std::size_t kMaxPlaces = 3;
+static_assert(kMaxPlaces <= multiverse::kMaxDoors);
 
 struct World {
   portal::GuestPaths paths;

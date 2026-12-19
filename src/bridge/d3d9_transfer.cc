@@ -40,8 +40,10 @@ HRESULT D3d9Transfer::Create(IDirect3DDevice9* device, std::uint32_t width,
     return result;
   }
 
-  return device->CreateTexture(width, height, 1, 0, D3DFMT_X8R8G8B8,
-                               D3DPOOL_DEFAULT, &texture_, nullptr);
+  // A render target, so that it can be copied from as well as sampled.
+  return device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET,
+                               D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &texture_,
+                               nullptr);
 }
 
 HRESULT D3d9Transfer::Capture(IDirect3DSurface9* source, std::byte* pixels) {

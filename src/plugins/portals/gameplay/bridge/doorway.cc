@@ -212,6 +212,14 @@ bool BridgeDoorway::Enter(const core::Vector3& from, const core::Vector3& to) {
   return has_walked_through;
 }
 
+std::optional<portal::Picture> BridgeDoorway::Shown() const {
+  const bool has_picture = is_shown_ && transfer_;
+  if (!has_picture) {
+    return std::nullopt;
+  }
+  return portal::Picture{transfer_->Texture(), picture_view_};
+}
+
 bool BridgeDoorway::HasComeBack() {
   const bool has_returned =
       is_away_ && region_ && returns_.Take(ReturnsOf(*region_));

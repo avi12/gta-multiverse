@@ -23,8 +23,8 @@ std::size_t PlaceCount(const Session& session);
 std::size_t DoorSlot(std::size_t from, std::size_t to);
 portal::Anchor DoorAnchor(const Session& session, std::size_t from,
                           std::size_t to);
-// The doorway into the frame bridge peer's world, at the end of San Andreas'
-// row. Looks for the ground under it until that has loaded.
+// The doorway into the frame bridge peer's world, at the end of the current
+// world's row. Looks for the ground under it until that has loaded.
 portal::Anchor BridgeAnchor(Session& session);
 // The doorway in `from` into `to`: `host` is its end in `from`.
 portal::Portal Link(const Session& session, std::size_t from, std::size_t to);

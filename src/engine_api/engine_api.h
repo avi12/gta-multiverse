@@ -23,7 +23,7 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 9;
+constexpr uint32_t kEngineApiVersion = 10;
 
 // Guests take a field of view as the horizontal angle of a screen this shape.
 constexpr float kGuestReferenceAspect = 4.0f / 3.0f;
@@ -82,8 +82,9 @@ struct InitParams {
 // shorter limit leaves its picture behind. Each engine still limits its physics.
 constexpr float kMaxStepSeconds = 30.0f;
 
-// The most doorways a guest world holds: one to each other world.
-constexpr uint32_t kMaxDoors = 2;
+// The most doorways a guest world holds: one to each other world, San Andreas
+// and the other guest, and one to the frame bridge's.
+constexpr uint32_t kMaxDoors = 3;
 
 // A doorway to another world, standing in the guest world.
 struct ExitDoor {

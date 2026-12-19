@@ -112,6 +112,7 @@ add_library(multiverse_gameplay SHARED
             src/plugins/portals/gameplay/bridge/doorway.cc
             src/plugins/portals/gameplay/swap/engines.cc
             src/plugins/portals/gameplay/exports.cc
+            src/plugins/portals/gameplay/bridge/peer.cc
             src/plugins/portals/gameplay/frames.cc
             src/plugins/portals/gameplay/hooks/after_effects.cc
             src/plugins/portals/gameplay/places.cc

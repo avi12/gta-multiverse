@@ -8,11 +8,10 @@
 #include <cmath>
 #include <numbers>
 #include <span>
-#include <string_view>
 
 #include "core/keys.h"
 #include "core/memory/memory.h"
-#include "core/windows/foreground.h"
+#include "plugins/portals/gameplay/bridge/peer.h"
 #include "plugins/portals/gameplay/places.h"
 #include "plugins/portals/gameplay/swap/engines.h"
 #include "plugins/portals/gameplay/travel.h"
@@ -127,20 +126,6 @@ multiverse::PlayerState HostPlayer(const core::View& view) {
   return player;
 }
 
-// The programs the bridge's peer world runs as.
-constexpr std::array<std::wstring_view, 2> kPeerPrograms = {
-    L"GTA5_Enhanced.exe", L"GTA5.exe"};
-
-// Stands the bridge's doorway while its peer is there.
-void ShowBridge(Session& session, const core::View& view) {
-  const bool is_wanted =
-      session.hubs[kHostPlace].is_placed && session.bridge.Connect();
-  if (is_wanted) {
-    session.bridge.Update(Device(), BridgeAnchor(session), view,
-                          sa::PlayerPosition(), sa::PlayerHeading());
-  }
-}
-
 void PlayInHost(Session& session, float seconds) {
   const Vector3 before = session.last_position;
   const Vector3 position = sa::PlayerPosition();
@@ -174,13 +159,8 @@ void PlayInHost(Session& session, float seconds) {
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view->forward);
   }
-  const bool has_entered_bridge =
-      !has_jumped && session.bridge.Enter(before, position);
-  ShowBridge(session, *view);
-  // After the pose that says so is out: San Andreas pauses once unfocused.
-  if (has_entered_bridge) {
-    core::BringProgramToFront(kPeerPrograms);
-  }
+  PlayPeer(session, *view, has_jumped ? position : before, position,
+           sa::PlayerHeading());
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     const bool is_shut =
         !IsOpen(session, i_place) || !session.hubs[kHostPlace].is_placed;
@@ -283,6 +263,10 @@ void PlayInGuest(Session& session, World& current, float seconds) {
     session.last_engine_check = 0;  // Restart on the next frame.
     return;
   }
+  if (session.bridge.HasComeBack()) {
+    ReturnFromBridge(session);
+    return;
+  }
   std::array<portal::Anchor, multiverse::kMaxDoors> doors = {};
   std::size_t door_count = 0;
   for (std::size_t i_place = 0; i_place < PlaceCount(session); ++i_place) {
@@ -292,6 +276,10 @@ void PlayInGuest(Session& session, World& current, float seconds) {
           DoorAnchor(session, session.inside, i_place);
       ++door_count;
     }
+  }
+  if (PeerDoor(session)) {
+    doors[session.worlds.size()] = BridgeAnchor(session);
+    ++door_count;
   }
   // One restarted by a swap still has its intro to play through.
   WakeGuests(session, seconds);
@@ -314,8 +302,14 @@ void PlayInGuest(Session& session, World& current, float seconds) {
     PlaceAhead(session, position, view.forward);
     return;
   }
-  if (!HasLeftGuest(session, player, before)) {
+  if (HasLeftGuest(session, player, before)) {
+    return;
+  }
+  const bool has_left_for_peer =
+      PlayPeer(session, view, before, position, player.heading);
+  if (!has_left_for_peer) {
     DrawOtherWorlds(session, current, seconds, view);
+    ShowPeerInGuest(session, current, view);
   }
 }
 

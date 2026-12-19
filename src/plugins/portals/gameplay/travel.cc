@@ -76,13 +76,17 @@ void ReturnFromBridge(Session& session) {
   const portal::Anchor door = BridgeAnchor(session);
   const float heading = door.heading + std::numbers::pi_v<float>;
   const portal::Vector3 position = Beyond(door, -kReturnBefore);
-  if (!sa::TeleportPlayer(position)) {
-    core::Log("bridge: cannot stand the player at %.1f %.1f %.1f", position.x,
-              position.y, position.z);
-    return;
+  if (World* current = GuestAt(session, session.inside)) {
+    current->guest.PlacePlayer(Pose(position, heading));
+  } else {
+    if (!sa::TeleportPlayer(position)) {
+      core::Log("bridge: cannot stand the player at %.1f %.1f %.1f", position.x,
+                position.y, position.z);
+      return;
+    }
+    sa::TurnPlayer(heading);
+    sa::SetPlayerHeading(heading);
   }
-  sa::TurnPlayer(heading);
-  sa::SetPlayerHeading(heading);
   session.last_position = position;
   core::Log("bridge: the player came back");
 }

@@ -10,12 +10,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "bridge/channel.h"
 #include "bridge/d3d9_transfer.h"
 #include "bridge/shared_region.h"
 #include "portal/depth_mesh.h"
 #include "portal/portal_math.h"
+#include "portal/portal_renderer.h"
 
 namespace multiverse::portals {
 
@@ -33,6 +35,9 @@ class BridgeDoorway {
   // True when the player's move from `from` to `to` walks through the doorway
   // while it shows a picture. The next Update tells the peer.
   bool Enter(const core::Vector3& from, const core::Vector3& to);
+
+  // The peer's picture and the camera it is of, while it is publishing.
+  [[nodiscard]] std::optional<portal::Picture> Shown() const;
 
   // True once when the peer says the player walked back.
   bool HasComeBack();

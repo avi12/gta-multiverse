@@ -65,17 +65,19 @@ portal::Anchor DoorAnchor(const Session& session, std::size_t from,
 }
 
 portal::Anchor BridgeAnchor(Session& session) {
-  Hub& hub = session.hubs[kHostPlace];
+  const std::size_t from = session.inside;
+  Hub& hub = session.hubs[from];
   // One past the last guest's, so the others stay where they are.
   const std::size_t slot = session.worlds.size();
   if (!hub.bridge_floor) {
-    const portal::Anchor door =
-        RowAnchor(session, kHostPlace, slot, std::nullopt);
-    hub.bridge_floor =
-        Believable(hub, sa::GroundHeight({door.floor.x, door.floor.y,
-                                          door.floor.z + kGroundSearchAbove}));
+    const portal::Anchor door = RowAnchor(session, from, slot, std::nullopt);
+    const portal::Vector3 above = {door.floor.x, door.floor.y,
+                                   door.floor.z + kGroundSearchAbove};
+    World* const world = GuestAt(session, from);
+    hub.bridge_floor = Believable(hub, world ? world->guest.GroundHeight(above)
+                                             : sa::GroundHeight(above));
   }
-  return RowAnchor(session, kHostPlace, slot, hub.bridge_floor);
+  return RowAnchor(session, from, slot, hub.bridge_floor);
 }
 
 portal::Portal Link(const Session& session, std::size_t from, std::size_t to) {
