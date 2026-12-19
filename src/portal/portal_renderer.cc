@@ -17,12 +17,33 @@ struct ScreenVertex {
 };
 constexpr DWORD kScreenFormat = D3DFVF_XYZRHW | D3DFVF_TEX1;
 
+// `u`, `v` and `w` are divided by `w` for each pixel.
+struct ProjectedVertex {
+  Vector3 position;
+  float u, v, w;
+};
+constexpr DWORD kProjectedFormat =
+    D3DFVF_XYZ | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE3(0);
+
+// Half the frame: its middle, and its half-width, in texture coordinates.
+constexpr float kHalf = 0.5f;
+
+const D3DMATRIX kIdentity = {
+    {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
+
+Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
+  return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
+          lhs.x * rhs.y - lhs.y * rhs.x};
+}
+
+float Dot(const Vector3& lhs, const Vector3& rhs) {
+  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
+}
+
 // Marks the visible part of the doorway in the stencil buffer. It also writes
 // depth, so effects drawn later stay hidden behind the doorway.
 void MarkDoorway(IDirect3DDevice9* device, const Portal& portal) {
-  const D3DMATRIX identity = {
-      {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
-  device->SetTransform(D3DTS_WORLD, &identity);
+  device->SetTransform(D3DTS_WORLD, &kIdentity);
   device->SetFVF(D3DFVF_XYZ);
   device->SetRenderState(D3DRS_COLORWRITEENABLE, 0);
   device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
@@ -35,8 +56,30 @@ void MarkDoorway(IDirect3DDevice9* device, const Portal& portal) {
                           sizeof(Vector3));
 }
 
-// Copies the guest frame, pixel for pixel, onto the marked part.
-void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
+// Paints `frame` over the marked part of the screen, ignoring depth.
+void SampleFrame(IDirect3DDevice9* device, IDirect3DTexture9* frame,
+                 D3DTEXTUREFILTERTYPE filter) {
+  device->SetTexture(0, frame);
+  device->SetRenderState(D3DRS_COLORWRITEENABLE, kAllColorChannels);
+  device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+  device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+  device->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+  device->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+  device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+  device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+  device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+  device->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+  device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
+                               D3DTTFF_DISABLE);
+  device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+  device->SetSamplerState(0, D3DSAMP_MINFILTER, filter);
+  device->SetSamplerState(0, D3DSAMP_MAGFILTER, filter);
+  device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+  device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+}
+
+// Copies the guest frame, pixel for pixel, over the screen.
+void FillScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
   D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   guest_frame->GetLevelDesc(0, &desc);
   // Direct3D 9 puts pixel centres half a pixel off the texel centres.
@@ -47,22 +90,43 @@ void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
                                  {-0.5f, bottom, 0, 1, 0, 1},
                                  {right, bottom, 0, 1, 1, 1}};
   device->SetFVF(kScreenFormat);
-  device->SetTexture(0, guest_frame);
-  device->SetRenderState(D3DRS_COLORWRITEENABLE, kAllColorChannels);
-  device->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-  device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-  device->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-  device->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-  device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-  device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-  device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-  device->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-  device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-  device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-  device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-  device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-  device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+  SampleFrame(device, guest_frame, D3DTEXF_POINT);
   device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, screen, sizeof(ScreenVertex));
+}
+
+// Paints the picture onto the marked doorway, each point of it taken from where
+// the picture's camera saw that point.
+void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
+                        const Picture& picture) {
+  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
+  picture.frame->GetLevelDesc(0, &desc);
+  const float width = static_cast<float>(desc.Width);
+  const float height = static_cast<float>(desc.Height);
+  const View& view = picture.view;
+  const Vector3 right = Cross(view.forward, view.up);
+  const float y_scale = kHalf / view.tan_half_vertical_fov;
+  const float x_scale = y_scale * height / width;
+  const std::array<Vector3, 4> corners = Corners(portal);
+  std::array<ProjectedVertex, 4> strip = {};
+  for (std::size_t i = 0; i < corners.size(); ++i) {
+    const Vector3 offset = {corners[i].x - view.position.x,
+                            corners[i].y - view.position.y,
+                            corners[i].z - view.position.z};
+    const float depth = Dot(offset, view.forward);
+    // Direct3D 9 puts pixel centres half a pixel off the texel centres.
+    strip[i] = {
+        corners[i],
+        Dot(offset, right) * x_scale + depth * (kHalf + kHalf / width),
+        -Dot(offset, view.up) * y_scale + depth * (kHalf + kHalf / height),
+        depth};
+  }
+  device->SetFVF(kProjectedFormat);
+  device->SetTransform(D3DTS_TEXTURE0, &kIdentity);
+  SampleFrame(device, picture.frame, D3DTEXF_LINEAR);
+  device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
+                               D3DTTFF_COUNT3 | D3DTTFF_PROJECTED);
+  device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, strip.data(),
+                          sizeof(ProjectedVertex));
 }
 
 // Fixed function, with nothing that would discard or alter the guest's pixels.
@@ -90,15 +154,6 @@ void KeepingState(IDirect3DDevice9* device, Draw draw) {
   state->Release();
 }
 
-Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
-  return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
-          lhs.x * rhs.y - lhs.y * rhs.x};
-}
-
-float Dot(const Vector3& lhs, const Vector3& rhs) {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
 }  // namespace
 
 void UseView(IDirect3DDevice9* device, const View& view, float aspect,
@@ -121,7 +176,7 @@ void UseView(IDirect3DDevice9* device, const View& view, float aspect,
 }
 
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
-                IDirect3DTexture9* guest_frame) {
+                const Picture& picture) {
   KeepingState(device, [&] {
     device->Clear(0, nullptr, D3DCLEAR_STENCIL, 0, 1.0f, 0);
     device->SetTexture(0, nullptr);
@@ -133,14 +188,14 @@ void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
     device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
     device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
     MarkDoorway(device, portal);
-    FillDoorway(device, guest_frame);
+    ProjectOntoDoorway(device, portal, picture);
   });
 }
 
 void DrawFullScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
   KeepingState(device, [&] {
     device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
-    FillDoorway(device, guest_frame);
+    FillScreen(device, guest_frame);
   });
 }
 

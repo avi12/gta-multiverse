@@ -32,6 +32,7 @@ struct Hub {
   portal::Anchor centre = {};
   bool is_placed = false;
   bool is_shown = false;  // Its world was drawn for a doorway this frame.
+  core::View view = {};   // The camera that drawing was for.
 };
 
 struct Session {

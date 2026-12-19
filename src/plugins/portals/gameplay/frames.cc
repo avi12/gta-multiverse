@@ -190,6 +190,7 @@ void PlayInHost(Session& session, float seconds) {
       World& world = *GuestAt(session, i_place);
       world.guest.Step(seconds, portal::GuestCamera(link, *view), 0.0f);
       session.hubs[i_place].is_shown = world.guest.IsRunning();
+      session.hubs[i_place].view = *view;
     }
   }
 }
@@ -212,6 +213,15 @@ core::View ViewOf(const Session& session,
           session.view_tan};
 }
 
+// Where `camera`, at the host end of `link`, stands as seen from its far end.
+core::View SeenFrom(const portal::Portal& link, const core::View& camera) {
+  const multiverse::CameraOverride mapped = portal::GuestCamera(link, camera);
+  return {{mapped.position[0], mapped.position[1], mapped.position[2]},
+          {mapped.forward[0], mapped.forward[1], mapped.forward[2]},
+          {mapped.up[0], mapped.up[1], mapped.up[2]},
+          camera.tan_half_vertical_fov};
+}
+
 // Fills the picture of each doorway the player of `current` can see.
 void DrawOtherWorlds(Session& session, World& current, float seconds,
                      const core::View& view) {
@@ -229,7 +239,7 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
     if (World* other = GuestAt(session, i_place)) {
       other->guest.Step(seconds, camera, 0.0f);
       current.guest.CapturePicture(DoorSlot(session.inside, i_place),
-                                   other->guest.Target());
+                                   other->guest.Target(), view);
       continue;
     }
     // San Andreas draws after this; its picture is taken then.
@@ -357,15 +367,20 @@ void Play(Session& session, float seconds) {
 
 void DrawInHostWorld(Session& session) {
   if (World* current = GuestAt(session, session.inside)) {
-    if (session.hubs[kHostPlace].is_shown) {
-      current->guest.CaptureRenderTarget(DoorSlot(session.inside, kHostPlace));
+    const auto camera = sa::ActiveCamera();
+    const bool is_wanted = session.hubs[kHostPlace].is_shown && camera;
+    if (is_wanted) {
+      current->guest.CaptureRenderTarget(
+          DoorSlot(session.inside, kHostPlace),
+          SeenFrom(Link(session, kHostPlace, session.inside), *camera));
     }
     return;
   }
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     if (session.hubs[i_place].is_shown) {
       portal::DrawPortal(Device(), Link(session, kHostPlace, i_place),
-                         GuestAt(session, i_place)->guest.Target());
+                         {GuestAt(session, i_place)->guest.Target(),
+                          session.hubs[i_place].view});
     }
   }
 }

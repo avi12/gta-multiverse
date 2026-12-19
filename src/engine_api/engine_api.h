@@ -23,7 +23,7 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 7;
+constexpr uint32_t kEngineApiVersion = 8;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -83,8 +83,14 @@ struct ExitDoor {
   float heading;  // The way someone walks out through it.
   float width;
   float height;
-  // The other world as seen by the guest's camera, the size of its target.
+  // The other world, the size of the guest's target, and the camera it was
+  // rendered with, in guest coordinates. That camera may be a frame or two
+  // behind the one the doorway is drawn with.
   IDirect3DTexture9* picture;
+  float picture_position[3];
+  float picture_forward[3];
+  float picture_up[3];
+  float picture_tan_half_vertical_fov;
 };
 
 struct StepParams {

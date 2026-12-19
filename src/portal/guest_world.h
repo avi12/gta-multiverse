@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <span>
 
 #include "engine_api/engine_api.h"
@@ -43,8 +44,10 @@ class GuestWorld {
 
   // What door `slot` of the next Step shows: a copy of what the host has
   // rendered so far, or of another guest's frame.
-  void CaptureRenderTarget(std::size_t slot);
-  void CapturePicture(std::size_t slot, IDirect3DTexture9* frame);
+  // `view` is the camera it was rendered with, in this world's coordinates.
+  void CaptureRenderTarget(std::size_t slot, const View& view);
+  void CapturePicture(std::size_t slot, IDirect3DTexture9* frame,
+                      const View& view);
 
   // Moves the guest's player; only meaningful once IsReady.
   void PlacePlayer(const multiverse::PlayerState& player);
@@ -74,7 +77,8 @@ class GuestWorld {
 
   bool LoadEngine(const std::filesystem::path& engine);
   bool CreateResources();
-  void CopyPicture(std::size_t slot, IDirect3DSurface9* source);
+  void CopyPicture(std::size_t slot, IDirect3DSurface9* source,
+                   const View& view);
   void ReleaseResources();
 
   Exports exports_ = {};
@@ -83,7 +87,8 @@ class GuestWorld {
   IDirect3DTexture9* target_ = nullptr;
   IDirect3DSurface9* depth_ = nullptr;
   std::array<IDirect3DTexture9*, multiverse::kMaxDoors> pictures_ = {};
-  std::array<bool, multiverse::kMaxDoors> has_picture_ = {};
+  // The camera of each picture taken; empty until then.
+  std::array<std::optional<View>, multiverse::kMaxDoors> picture_views_ = {};
   IDirect3DStateBlock9* host_state_ = nullptr;
   UINT width_ = 0;
   UINT height_ = 0;

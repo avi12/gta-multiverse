@@ -9,12 +9,19 @@
 
 namespace multiverse::portal {
 
+// A frame of another world, and the camera it was rendered with, expressed in
+// the coordinates of the world it is drawn into.
+struct Picture {
+  IDirect3DTexture9* frame;
+  View view;
+};
+
 // Call inside the host's scene after its solid geometry, with its view and
 // projection transforms still set and a depth-stencil surface bound. The
-// guest frame appears only where the doorway is not hidden by host geometry.
-// Leaves the device state as it found it.
+// picture appears only where the doorway is not hidden by host geometry, and is
+// projected from its own camera, so it stays put while the host's turns. Leaves the device state as it found it.
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
-                IDirect3DTexture9* guest_frame);
+                const Picture& picture);
 
 // Sets the fixed-function view and projection transforms for `view`, matching
 // a frame `aspect` times as wide as high, so DrawPortal can be called where the

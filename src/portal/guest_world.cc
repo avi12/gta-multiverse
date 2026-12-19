@@ -127,7 +127,7 @@ void GuestWorld::ReleaseResources() {
     }
     picture = nullptr;
   }
-  has_picture_ = {};
+  picture_views_ = {};
   host_state_ = nullptr;
   depth_ = nullptr;
   target_ = nullptr;
@@ -188,15 +188,21 @@ void GuestWorld::Step(float dt_seconds,
   std::array<multiverse::ExitDoor, multiverse::kMaxDoors> ways = {};
   const std::size_t door_count = std::min(doors.size(), ways.size());
   for (std::size_t i_door = 0; i_door < door_count; ++i_door) {
-    if (!has_picture_[i_door]) {
+    const std::optional<View>& view = picture_views_[i_door];
+    if (!view) {
       continue;
     }
     const Anchor& anchor = doors[i_door];
-    ways[step.door_count++] = {{anchor.floor.x, anchor.floor.y, anchor.floor.z},
-                               anchor.heading,
-                               kDoorwayWidth,
-                               kDoorwayHeight,
-                               pictures_[i_door]};
+    ways[step.door_count++] = {
+        {anchor.floor.x, anchor.floor.y, anchor.floor.z},
+        anchor.heading,
+        kDoorwayWidth,
+        kDoorwayHeight,
+        pictures_[i_door],
+        {view->position.x, view->position.y, view->position.z},
+        {view->forward.x, view->forward.y, view->forward.z},
+        {view->up.x, view->up.y, view->up.z},
+        view->tan_half_vertical_fov};
   }
   step.doors = ways.data();
   const ScopedHostState host(device_, host_state_);
@@ -209,34 +215,37 @@ void GuestWorld::Step(float dt_seconds,
   }
 }
 
-void GuestWorld::CaptureRenderTarget(std::size_t slot) {
+void GuestWorld::CaptureRenderTarget(std::size_t slot, const View& view) {
   IDirect3DSurface9* shown = nullptr;
   const bool has_target =
       is_running_ && SUCCEEDED(device_->GetRenderTarget(0, &shown));
   if (has_target) {
-    CopyPicture(slot, shown);
+    CopyPicture(slot, shown, view);
     shown->Release();
   }
 }
 
-void GuestWorld::CapturePicture(std::size_t slot, IDirect3DTexture9* frame) {
+void GuestWorld::CapturePicture(std::size_t slot, IDirect3DTexture9* frame,
+                                const View& view) {
   IDirect3DSurface9* shown = nullptr;
   const bool has_frame = is_running_ && frame != nullptr &&
                          SUCCEEDED(frame->GetSurfaceLevel(0, &shown));
   if (has_frame) {
-    CopyPicture(slot, shown);
+    CopyPicture(slot, shown, view);
     shown->Release();
   }
 }
 
-void GuestWorld::CopyPicture(std::size_t slot, IDirect3DSurface9* source) {
+void GuestWorld::CopyPicture(std::size_t slot, IDirect3DSurface9* source,
+                             const View& view) {
   IDirect3DSurface9* picture = nullptr;
   const bool has_surface =
       slot < pictures_.size() &&
       SUCCEEDED(pictures_[slot]->GetSurfaceLevel(0, &picture));
   if (has_surface) {
-    has_picture_[slot] = SUCCEEDED(
+    const bool is_copied = SUCCEEDED(
         device_->StretchRect(source, nullptr, picture, nullptr, D3DTEXF_NONE));
+    picture_views_[slot] = is_copied ? std::optional(view) : std::nullopt;
     picture->Release();
   }
 }

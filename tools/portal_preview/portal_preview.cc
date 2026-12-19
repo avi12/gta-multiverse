@@ -60,13 +60,19 @@ struct Shot {
   const char* name;
   Vector3 eye;
   Vector3 look_at;
+  // Where the camera that rendered the guests looked. A difference from
+  // `look_at` stands for a picture that lags behind a turning host.
+  Vector3 picture_look_at;
 };
 
 constexpr Shot kShots[] = {
-    {"far", {0, -10, kEyeHeight}, {0, 0, kEyeHeight}},
-    {"near", {0, -3.5f, kEyeHeight}, {0, 0, kEyeHeight}},
-    {"left", {-5, -5, kEyeHeight + 1}, {0, 0, kEyeHeight}},
-    {"above", {3, -6, 6}, {0, 0, 1}},
+    {"far", {0, -10, kEyeHeight}, {0, 0, kEyeHeight}, {0, 0, kEyeHeight}},
+    {"near", {0, -6, kEyeHeight}, {0, 0, kEyeHeight}, {0, 0, kEyeHeight}},
+    // These two must show the same picture in the doorways.
+    {"turned", {0, -6, kEyeHeight}, {1, 0, kEyeHeight}, {1, 0, kEyeHeight}},
+    {"lagging", {0, -6, kEyeHeight}, {1, 0, kEyeHeight}, {0, 0, kEyeHeight}},
+    {"left", {-5, -5, kEyeHeight + 1}, {0, 0, kEyeHeight}, {0, 0, kEyeHeight}},
+    {"above", {3, -6, 6}, {0, 0, 1}, {0, 0, 1}},
 };
 
 Vector3 Normalize(const Vector3& vector) {
@@ -80,12 +86,11 @@ Vector3 Cross(const Vector3& lhs, const Vector3& rhs) {
           lhs.x * rhs.y - lhs.y * rhs.x};
 }
 
-portal::View ViewOf(const Shot& shot) {
+portal::View ViewOf(const Shot& shot, const Vector3& look_at) {
   portal::View view = {};
   view.position = shot.eye;
-  view.forward =
-      Normalize({shot.look_at.x - shot.eye.x, shot.look_at.y - shot.eye.y,
-                 shot.look_at.z - shot.eye.z});
+  view.forward = Normalize(
+      {look_at.x - shot.eye.x, look_at.y - shot.eye.y, look_at.z - shot.eye.z});
   view.up = Cross(Cross(view.forward, {0, 0, 1}), view.forward);
   view.up = Normalize(view.up);
   view.tan_half_vertical_fov = kTanHalfFov;
@@ -234,9 +239,10 @@ int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
               const std::vector<std::unique_ptr<Guest>>& guests) {
   int saved = 0;
   for (const Shot& shot : kShots) {
-    const portal::View view = ViewOf(shot);
+    const portal::View view = ViewOf(shot, shot.look_at);
+    const portal::View rendered = ViewOf(shot, shot.picture_look_at);
     for (const auto& guest : guests) {
-      Settle(*guest, portal::GuestCamera(guest->door, view));
+      Settle(*guest, portal::GuestCamera(guest->door, rendered));
     }
     device->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,
                   D3DCOLOR_XRGB(120, 160, 220), 1.0f, 0);
@@ -245,7 +251,8 @@ int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
                     kNearClip, kFarClip);
     DrawScene(device);
     for (const auto& guest : guests) {
-      portal::DrawPortal(device, guest->door, guest->world.Target());
+      portal::DrawPortal(device, guest->door,
+                         {guest->world.Target(), rendered});
     }
     device->EndScene();
     saved +=
