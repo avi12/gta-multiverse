@@ -214,7 +214,7 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
     return;
   }
   door_ = door;
-  eye_ = view;
+  view_ = view;
   SendPose(view, player, heading);
   TakePicture(device);
   const bool is_publishing =
@@ -247,12 +247,14 @@ bool BridgeDoorway::HasComeBack() {
   return has_returned;
 }
 
-void BridgeDoorway::Draw(IDirect3DDevice9* device) const {
+void BridgeDoorway::Draw(IDirect3DDevice9* device,
+                         const core::Vector3& eye) const {
   const portal::Portal here = {.host = door_};
-  const bool is_drawn = is_shown_ && transfer_ && portal::IsInFront(here, eye_);
+  const bool is_drawn =
+      is_shown_ && transfer_ && portal::IsInFront(here, view_);
   if (is_drawn) {
     portal::DrawPortal(device, here, {transfer_->Texture(), picture_view_},
-                       eye_.position);
+                       eye);
   }
 }
 

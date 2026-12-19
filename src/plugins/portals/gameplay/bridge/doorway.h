@@ -42,7 +42,7 @@ class BridgeDoorway {
   }
 
   // Inside the scene, after the world.
-  void Draw(IDirect3DDevice9* device) const;
+  void Draw(IDirect3DDevice9* device, const core::Vector3& eye) const;
 
   // Frees what a device reset cannot outlive.
   void ReleaseDevice();
@@ -78,7 +78,7 @@ class BridgeDoorway {
   bridge::CrossingWatch returns_{0};
   bool is_away_ = false;
   core::View picture_view_ = {};  // The camera it was rendered from.
-  core::View eye_ = {};           // The player's, this frame.
+  core::View view_ = {};          // The player's, this frame.
   portal::Anchor door_ = {};
   bool is_shown_ = false;
   bool has_logged_failure_ = false;

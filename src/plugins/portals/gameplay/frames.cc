@@ -355,7 +355,11 @@ void DrawInHostWorld(Session& session) {
     }
     return;
   }
-  session.bridge.Draw(Device());
+  // Read while drawing: the camera read for the game's logic trails the one on
+  // screen by a frame, which slid the pictures whenever it swung.
+  if (const auto camera = sa::ActiveCamera()) {
+    session.bridge.Draw(Device(), camera->position);
+  }
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
     if (session.hubs[i_place].is_shown) {
       portal::DrawPortal(Device(), Link(session, kHostPlace, i_place),
