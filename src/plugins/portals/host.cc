@@ -16,8 +16,6 @@ namespace {
 
 constexpr ULONGLONG kWatchIntervalMs = 1000;
 
-using FileTime = ULONGLONG;
-
 struct Gameplay {
   HMODULE module = nullptr;
   decltype(&::MultiverseGameplayFrame) frame = nullptr;
@@ -30,26 +28,13 @@ struct Host {
   Gameplay gameplay;
   std::filesystem::path gameplay_path;
   std::filesystem::path log_path;
-  FileTime gameplay_time = 0;
+  std::uint64_t gameplay_time = 0;
   ULONGLONG last_watch = 0;
 };
 
 Host& GetHost() {
   static Host host;
   return host;
-}
-
-// The time `file` was written, or zero if it cannot be read.
-FileTime WriteTime(const std::filesystem::path& file) {
-  WIN32_FILE_ATTRIBUTE_DATA data = {};
-  const bool is_unreadable =
-      GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data) == FALSE;
-  if (is_unreadable) {
-    return 0;
-  }
-  return ULARGE_INTEGER{
-      {data.ftLastWriteTime.dwLowDateTime, data.ftLastWriteTime.dwHighDateTime}}
-      .QuadPart;
 }
 
 // Replaces the running gameplay DLL; keeps the old one if the new one is bad.
@@ -85,8 +70,8 @@ void SwapGameplay(Host& host) {
   core::Log("swap: gameplay loaded");
 }
 
-// Loads the gameplay DLL again if it was rebuilt since the last look. Guest
-// engines are not swapped live: restarting one in the same process hangs.
+// Loads the gameplay DLL again if it was rebuilt since the last look. It does
+// the same for the guest engines itself.
 void Watch(Host& host) {
   const ULONGLONG now = GetTickCount64();
   const bool is_too_soon = now - host.last_watch < kWatchIntervalMs;
@@ -94,9 +79,9 @@ void Watch(Host& host) {
     return;
   }
   host.last_watch = now;
-  const FileTime gameplay_time = WriteTime(host.gameplay_path);
+  const std::uint64_t gameplay_time = core::WriteTime(host.gameplay_path);
   const bool is_gameplay_new =
-      gameplay_time != FileTime{0} && gameplay_time != host.gameplay_time;
+      gameplay_time != 0 && gameplay_time != host.gameplay_time;
   if (is_gameplay_new) {
     host.gameplay_time = gameplay_time;
     SwapGameplay(host);

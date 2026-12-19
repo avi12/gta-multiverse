@@ -15,6 +15,18 @@ constexpr int kMaxCopies = 1000;
 
 }  // namespace
 
+std::uint64_t WriteTime(const std::filesystem::path& file) {
+  WIN32_FILE_ATTRIBUTE_DATA data = {};
+  const bool is_unreadable =
+      GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data) == FALSE;
+  if (is_unreadable) {
+    return 0;
+  }
+  return ULARGE_INTEGER{
+      {data.ftLastWriteTime.dwLowDateTime, data.ftLastWriteTime.dwHighDateTime}}
+      .QuadPart;
+}
+
 std::filesystem::path ShadowCopy(const std::filesystem::path& library) {
   const std::wstring prefix = library.stem().wstring() + L".live";
   std::error_code error;

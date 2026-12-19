@@ -247,9 +247,8 @@ void GuestWorld::Stop() {
       return true;
     });
     is_running_ = false;
-    // A guest that faulted may still have threads running its code, so only
-    // a cleanly stopped one is unloaded.
-    FreeLibrary(module_);
+    // The DLL stays loaded: unloading an engine hangs on its threads. The
+    // next Start loads a fresh copy beside it.
     module_ = nullptr;
   }
   ReleaseResources();

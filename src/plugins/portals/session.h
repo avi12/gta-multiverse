@@ -17,11 +17,12 @@
 
 namespace multiverse::portals {
 
-constexpr std::uint32_t kSessionVersion = 3;
+constexpr std::uint32_t kSessionVersion = 4;
 
 struct World {
   portal::GuestPaths paths;
   portal::GuestWorld guest;
+  std::uint64_t engine_time = 0;  // Write time of the engine DLL started.
   std::optional<portal::Portal> door;
   portal::Vector3 guest_player = {};  // While the player is inside.
   bool is_visible = false;
@@ -35,6 +36,7 @@ struct Session {
   portal::Vector3 host_player = {};
   LARGE_INTEGER last_tick = {};
   int settled_frames = 0;
+  std::uint64_t last_engine_check = 0;  // GetTickCount64.
   bool has_booted = false;  // Tried once; a failed or faulted guest stays off.
 };
 
