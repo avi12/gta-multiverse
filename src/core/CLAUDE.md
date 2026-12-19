@@ -4,9 +4,11 @@ The `multiverse_core` static library. Knows nothing about any one game.
 
 | Where | What |
 | --- | --- |
-| `memory/` | address/pointer conversion and verified code patching |
-| `files/` | log, well-known folders, DLL shadow copies, BMP writing |
-| `geometry.h` | 3D types shared by the games and the portals |
+| `memory/` | address conversion, reads, DLL exports and verified code patching |
+| `files/` | log, fault reports, well-known folders, DLL shadow copies, BMP writing |
+| `audio/` | which device Windows plays to by default |
+| `geometry.h` | 3D types and vector maths shared by the games and the portals |
+| `keys.h` | whether a Windows key state says "held" |
 | `monitor.*` | the primary monitor's size and refresh rate |
 
 ## Invariants and traps
@@ -18,6 +20,8 @@ The `multiverse_core` static library. Knows nothing about any one game.
   reorder members.
 - Each DLL has its own log state: a plugin calls `InitLog` for its file, and the
   swappable gameplay DLL `AppendLog`s to the portals one.
+- The guest engines compile `audio/default_device.cc` and use `geometry.h`
+  and `memory/memory.h`: keep these free of other `.cc` files.
 - `files/bitmap.cc` is also compiled by `tools/test_host/build.cmd` and the
   `test_host` CMake target without the rest of the library, so it must not
   depend on other `.cc` files.

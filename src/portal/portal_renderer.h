@@ -19,7 +19,8 @@ struct Picture {
 // Call inside the host's scene after its solid geometry, with its view and
 // projection transforms still set and a depth-stencil surface bound. The
 // picture appears only where the doorway is not hidden by host geometry, and is
-// projected from its own camera, so it stays put while the host's turns. Leaves the device state as it found it.
+// projected from its own camera, so it stays put while the host's turns. Leaves
+// the device state as it found it.
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
                 const Picture& picture);
 
