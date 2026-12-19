@@ -3,7 +3,6 @@
 
 #include "plugins/portals/gameplay/bridge/doorway.h"
 
-#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -21,8 +20,6 @@ constexpr std::uint64_t kProbeMs = 1000;
 // A peer that has sent nothing for this long is not publishing.
 constexpr std::uint64_t kPictureLifeMs = 2000;
 constexpr float kFarPlane = 1000.0f;
-// The peer's camera is never lower than this above the doorway floor, in metres.
-constexpr float kLowestCamera = 0.5f;
 // How much wider than the player's the peer's camera sees, so a picture still
 // covers the doorway after the player's camera has turned on.
 constexpr float kViewMargin = 1.3f;
@@ -100,14 +97,10 @@ bool BridgeDoorway::Connect() {
 
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
-  // Over the player, so it does not swing around them with the camera: a
-  // picture arrives late, and only a turn can be made up for exactly. At the
-  // camera's height, so that the two worlds' ground stays level.
-  const float height = std::max(view.position.z, door_.floor.z + kLowestCamera);
-  const core::View from = {{player.x, player.y, height},
-                           view.forward,
-                           view.up,
-                           view.tan_half_vertical_fov * kViewMargin};
+  // Where the player's camera is, at whatever distance it is, so that the two
+  // worlds meet as they would through a real doorway.
+  core::View from = view;
+  from.tan_half_vertical_fov *= kViewMargin;
   // Counted first: in `a[++id] = {id}` the right side is read before the count.
   ++frame_id_;
   requests_[frame_id_ % kRequestCount] = {frame_id_, from};
