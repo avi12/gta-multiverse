@@ -33,3 +33,6 @@ can find, change and verify anything, and check that each change leaves it so.
   guests over, leaving their place and settings alone. Only `multiverse_portals.asi` and
   `gameplay_api.h` need a restart, so keep them small. Never close a running
   game to apply a change that can swap.
+
+After launching the game, run `tools/watch_game/watch_game.ps1` in the
+background: it exits on an error dialog, a logged fault or the game ending.

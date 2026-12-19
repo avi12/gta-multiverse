@@ -12,6 +12,18 @@ namespace multiverse::portals {
 namespace {
 
 constexpr std::uint64_t kCheckMilliseconds = 1000;
+constexpr std::uint64_t kBytesPerMegabyte = 1024ULL * 1024;
+
+// Every restart leaves the old engine loaded, and a 32-bit game has little
+// room: a guest that runs out of it faults while loading textures.
+void LogRoomLeft() {
+  MEMORYSTATUSEX memory = {.dwLength = sizeof(MEMORYSTATUSEX)};
+  if (GlobalMemoryStatusEx(&memory)) {
+    core::Log("memory: %llu of %llu MB of address space free",
+              memory.ullAvailVirtual / kBytesPerMegabyte,
+              memory.ullTotalVirtual / kBytesPerMegabyte);
+  }
+}
 
 bool IsRebuilt(const World& world) {
   const std::uint64_t written = core::WriteTime(world.paths.engine);
@@ -23,6 +35,7 @@ bool IsRebuilt(const World& world) {
 void StartGuest(World& world, HWND window, IDirect3DDevice9* device) {
   world.engine_time = core::WriteTime(world.paths.engine);
   world.guest.Start(world.paths, window, device);
+  LogRoomLeft();
 }
 
 bool HasRebuiltEngine(Session& session) {
