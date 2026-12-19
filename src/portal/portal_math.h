@@ -49,6 +49,11 @@ Vector3 Facing(float heading);
 Anchor DoorwayAhead(const multiverse::PlayerState& player, float metres,
                     float centre_height);
 
+// Whether someone moving from `from` to `to` (body centres) walked through the
+// doorway at `door` in its direction of travel.
+bool Crossed(const Anchor& door, float width, const Vector3& from,
+             const Vector3& to);
+
 // Bottom-left, top-left, bottom-right and top-right of the doorway in the
 // host world (a triangle strip).
 std::array<Vector3, 4> Corners(const Portal& portal);

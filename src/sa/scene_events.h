@@ -11,6 +11,9 @@ using SceneCallback = void (*)();
 // the hook failed.
 bool RunAfterWorldRender(SceneCallback callback);
 
+// Like RunAfterWorldRender, but after the HUD and menus are drawn too.
+bool RunAfterHud(SceneCallback callback);
+
 }  // namespace multiverse::sa
 
 #endif  // GTA_MULTIVERSE_SRC_SA_SCENE_EVENTS_H_

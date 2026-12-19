@@ -16,6 +16,10 @@ namespace multiverse::portal {
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
                 IDirect3DTexture9* guest_frame);
 
+// Covers the whole render target with the guest frame, for a player who has
+// walked into that world. Leaves the device state as it found it.
+void DrawFullScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame);
+
 }  // namespace multiverse::portal
 
 #endif  // GTA_MULTIVERSE_SRC_PORTAL_PORTAL_RENDERER_H_

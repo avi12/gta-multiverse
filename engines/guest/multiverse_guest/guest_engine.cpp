@@ -23,6 +23,10 @@
 #include "Frontend.h"
 #include "World.h"
 #include "engine_api/engine_api.h"
+#include <AL/alc.h>
+
+#include "PlayerPed.h"
+#include "Vehicle.h"
 #include "multiverse_guest/guest_boot.h"
 #include "multiverse_guest/guest_input.h"
 #include "multiverse_guest/intro_skip.h"
@@ -60,6 +64,8 @@ struct EngineState {
   uint32_t height;
   multiverse::CameraOverride camera;
   float audio_gain;
+  // This guest's own: several guests share one OpenAL library.
+  ALCcontext* audio_context;
   IntroSkip intro;
 };
 
@@ -206,6 +212,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineInit(
     Log("Init: boot failed in %s", state.game_directory);
     return false;
   }
+  state.audio_context = alcGetCurrentContext();
   state.intro.Reset();
   state.is_running = true;
   Log("Init: running %ux%u from %s", state.width, state.height,
@@ -252,6 +259,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
                           position.x, position.y, position.z,
                           FindPlayerHeading());
   }
+  alcMakeContextCurrent(state.audio_context);
   multiverse_guest::ApplyAudioGain(params->audio_gain);
 
   multiverse_guest::BindTarget();
@@ -275,6 +283,28 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     player->heading = FindPlayerHeading();
   }
   return true;
+}
+
+MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
+    const multiverse::PlayerState* player) {
+  CPlayerPed* ped = FindPlayerPed();
+  const bool is_unplaceable = !multiverse_guest::State().is_running ||
+                              player == nullptr || ped == nullptr;
+  if (is_unplaceable) {
+    return;
+  }
+  const CVector position(player->position[0], player->position[1],
+                         player->position[2]);
+  if (CVehicle* vehicle = FindPlayerVehicle()) {
+    vehicle->Teleport(position);
+  } else {
+    ped->Teleport(position);
+    ped->m_fRotationCur = player->heading;
+    ped->m_fRotationDest = player->heading;
+    ped->SetHeading(player->heading);
+  }
+  TheCamera.RestoreWithJumpCut();
+  TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
 }
 
 MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice() {

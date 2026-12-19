@@ -71,6 +71,7 @@ bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
       !find(exports_.init, "MultiverseEngineInit") ||
       !find(exports_.step, "MultiverseEngineStep") ||
       !find(exports_.is_ready, "MultiverseEngineIsReady") ||
+      !find(exports_.place_player, "MultiverseEnginePlacePlayer") ||
       !find(exports_.shutdown, "MultiverseEngineShutdown");
   if (is_missing_exports) {
     core::Log("guest: %ls lacks the engine exports", engine.c_str());
@@ -153,7 +154,7 @@ bool GuestWorld::Start(const GuestPaths& paths, HWND window,
 
 void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
-                      float audio_gain) {
+                      float audio_gain, const multiverse::InputFrame* input) {
   if (!is_running_) {
     return;
   }
@@ -162,6 +163,7 @@ void GuestWorld::Step(float dt_seconds,
   step.target = target_;
   step.depth = depth_;
   step.camera = &camera;
+  step.input = input;
   step.audio_gain = audio_gain;
   const ScopedHostState host(device_, host_state_);
   if (!Guarded([&] {
@@ -170,6 +172,20 @@ void GuestWorld::Step(float dt_seconds,
     // Its state is unknown after a fault, so it is never called again.
     is_running_ = false;
     core::Log("guest: step failed; portal closed");
+  }
+}
+
+void GuestWorld::PlacePlayer(const multiverse::PlayerState& player) {
+  if (!is_running_) {
+    return;
+  }
+  const ScopedHostState host(device_, host_state_);
+  if (!Guarded([&] {
+        exports_.place_player(&player);
+        return true;
+      })) {
+    is_running_ = false;
+    core::Log("guest: moving the player failed; portal closed");
   }
 }
 

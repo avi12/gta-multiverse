@@ -108,6 +108,11 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
 MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     multiverse::PlayerState* player);
 
+// Moves a ready guest's player (and any vehicle they drive) to `player`, facing
+// its heading, with the camera behind them.
+MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
+    const multiverse::PlayerState* player);
+
 // Called before and after the host resets the device.
 MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice();
 MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,

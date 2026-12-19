@@ -133,6 +133,17 @@ inline constexpr Address kGameProcessCall = 0x53E981;
 // `call RenderScene` (0x53DF40, sdk) in Idle: the world, without effects or
 // the HUD (disasm).
 inline constexpr Address kRenderSceneCall = 0x53EABF;
+// `call Render2dStuff` (0x53E230, sdk) in Idle: the HUD (disasm).
+inline constexpr Address kRender2dStuffCall = 0x53EB12;
+// CPad::NewMouseControllerState (sdk), and the preferences CPad::UpdateMouse
+// (0x53F3C0, disasm) negates its axes by: unless kMouseAxesAsRead is set, a
+// nonzero kMouseNegateX / kMouseNegateY flips that axis.
+inline constexpr Address kNewMouseState = 0xB73418;
+inline constexpr Address kMouseAxesAsRead = 0xBA67A4;
+inline constexpr Address kMouseNegateX = 0xBA6744;
+inline constexpr Address kMouseNegateY = 0xBA6745;
+// CPad::Pads[0] (0xB73458) .DisablePlayerControls (offset 0x10E, sdk).
+inline constexpr Address kDisablePlayerControls = 0xB73458 + 0x10E;
 // IDirect3DDevice9* RwD3D9Device (sdk common.cpp).
 inline constexpr Address kD3D9Device = 0xC97C28;
 // CAudioEngine AudioEngine, SetEffectsMasterVolume(char) and

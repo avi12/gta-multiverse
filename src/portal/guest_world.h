@@ -34,7 +34,10 @@ class GuestWorld {
 
   // Advances and renders one guest frame. A guest that faults is abandoned.
   void Step(float dt_seconds, const multiverse::CameraOverride& camera,
-            float audio_gain);
+            float audio_gain, const multiverse::InputFrame* input = nullptr);
+
+  // Moves the guest's player; only meaningful once IsReady.
+  void PlacePlayer(const multiverse::PlayerState& player);
 
   // Shuts the guest down and releases every device resource, as required
   // before the host resets its device.
@@ -55,6 +58,7 @@ class GuestWorld {
     decltype(&::MultiverseEngineInit) init;
     decltype(&::MultiverseEngineStep) step;
     decltype(&::MultiverseEngineIsReady) is_ready;
+    decltype(&::MultiverseEnginePlacePlayer) place_player;
     decltype(&::MultiverseEngineShutdown) shutdown;
   };
 

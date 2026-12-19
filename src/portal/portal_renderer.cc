@@ -96,4 +96,23 @@ void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
   state->Release();
 }
 
+void DrawFullScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
+  IDirect3DStateBlock9* state = nullptr;
+  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) {
+    return;
+  }
+  device->SetVertexShader(nullptr);
+  device->SetPixelShader(nullptr);
+  device->SetRenderState(D3DRS_LIGHTING, FALSE);
+  device->SetRenderState(D3DRS_FOGENABLE, FALSE);
+  device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+  device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+  device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+  device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+  device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+  FillDoorway(device, guest_frame);
+  state->Apply();
+  state->Release();
+}
+
 }  // namespace multiverse::portal

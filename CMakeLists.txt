@@ -60,6 +60,7 @@ add_library(multiverse_sa STATIC
   src/sa/display_setup.cc
   src/sa/frame_events.cc
   src/sa/frame_limiter.cc
+  src/sa/host_input.cc
   src/sa/latched_keys.cc
   src/sa/player.cc
   src/sa/prologue_skip.cc
@@ -89,7 +90,10 @@ target_link_libraries(multiverse_quickstart PRIVATE multiverse_sa)
 set_target_properties(multiverse_quickstart PROPERTIES SUFFIX ".asi")
 
 # The doorway on Grove Street into another game.
-add_library(multiverse_portals SHARED src/plugins/portals/plugin_main.cc)
+add_library(multiverse_portals SHARED
+  src/plugins/portals/gateway.cc
+  src/plugins/portals/plugin_main.cc
+)
 target_link_libraries(multiverse_portals PRIVATE multiverse_sa multiverse_portal)
 set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 
@@ -97,10 +101,11 @@ set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 # into the game's scripts folder, where the ASI loader picks it up.
 install(TARGETS multiverse_quickstart multiverse_portals
         RUNTIME DESTINATION scripts LIBRARY DESTINATION scripts)
-# The guest engine the portal loads, with its audio libraries, when built
-# (engines\build.cmd revc).
+# The guest engines the portals load, with their shared audio libraries, when
+# built (engines\\build.cmd re3, revc).
 set(REVC ${PROJECT_SOURCE_DIR}/engines/checkout/revc/vendor)
 install(FILES
+          ${PROJECT_SOURCE_DIR}/build/engines/re3/src/multiverse_re3.dll
           ${PROJECT_SOURCE_DIR}/build/engines/revc/src/multiverse_reVC.dll
           ${REVC}/openal-soft/dist/Win32/OpenAL32.dll
           ${REVC}/mpg123/dist/Win32/libmpg123-0.dll

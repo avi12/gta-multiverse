@@ -51,6 +51,17 @@ Anchor DoorwayAhead(const multiverse::PlayerState& player, float metres,
           player.heading};
 }
 
+bool Crossed(const Anchor& door, float width, const Vector3& from,
+             const Vector3& to) {
+  const Vector3 forward = Facing(door.heading);
+  const Vector3 before = Subtract(from, door.floor);
+  const Vector3 after = Subtract(to, door.floor);
+  const float sideways = after.x * forward.y - after.y * forward.x;
+  constexpr float kMaxHeight = 3.0f;
+  return Dot(before, forward) < 0.0f && Dot(after, forward) >= 0.0f &&
+         std::abs(sideways) <= width * kHalf && std::abs(after.z) <= kMaxHeight;
+}
+
 std::array<Vector3, 4> Corners(const Portal& portal) {
   const Vector3 forward = Facing(portal.host.heading);
   const Vector3 right = {forward.y, -forward.x, 0.0f};

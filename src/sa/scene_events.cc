@@ -15,7 +15,21 @@ void __cdecl RenderScene() {
   after_world();
 }
 
+core::Address original_render_hud = 0;
+SceneCallback after_hud = nullptr;
+
+void __cdecl RenderHud() {
+  core::FromAddress<RenderSceneFn>(original_render_hud)();
+  after_hud();
+}
+
 }  // namespace
+
+bool RunAfterHud(SceneCallback callback) {
+  after_hud = callback;
+  return core::RedirectCall("hud", address::kRender2dStuffCall, &RenderHud,
+                            &original_render_hud);
+}
 
 bool RunAfterWorldRender(SceneCallback callback) {
   after_world = callback;
