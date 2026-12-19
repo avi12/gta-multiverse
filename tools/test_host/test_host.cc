@@ -10,6 +10,7 @@
 #include <dbghelp.h>
 #include <windows.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -69,22 +70,25 @@ LONG WINAPI ReportCrash(EXCEPTION_POINTERS* info) {
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr int kOffscreen = -4000;
-constexpr int kDefaultFrames = 600;
-constexpr int kSaveEvery = 120;
-constexpr int kWalkFrom = 200;
-constexpr int kCameraFrom = 420;
-constexpr int kCameraTo = 480;
+constexpr int kDefaultFrames = 9000;
+constexpr int kSaveEvery = 500;
+// After the intro: look through a portal from the player's eyes, then walk.
+constexpr int kPortalFrames = 120;
+constexpr int kWalkFrames = 120;
+constexpr float kEyeHeight = 1.0f;
 constexpr int kSecondRunFrames = 120;
 constexpr float kStepSeconds = 1.0f / 30.0f;
 constexpr float kCameraFov = 70.0f;
 
 using InitFn = bool (*)(const multiverse::InitParams*);
 using StepFn = bool (*)(const multiverse::StepParams*);
+using IsReadyFn = bool (*)(multiverse::PlayerState*);
 using VoidFn = void (*)();
 
 struct Guest {
   InitFn init;
   StepFn step;
+  IsReadyFn is_ready;
   VoidFn shutdown;
 };
 
@@ -211,6 +215,22 @@ void DrawHostFrame(IDirect3DDevice9* device) {
   device->Present(nullptr, nullptr, nullptr, nullptr);
 }
 
+// Puts the guest camera at the player's eyes, looking where they face.
+void LookFromPlayer(const multiverse::PlayerState& player, bool enabled,
+                    multiverse::CameraOverride* camera) {
+  camera->enabled = enabled ? 1 : 0;
+  camera->position[0] = player.position[0];
+  camera->position[1] = player.position[1];
+  camera->position[2] = player.position[2] + kEyeHeight;
+  camera->forward[0] = -std::sin(player.heading);
+  camera->forward[1] = std::cos(player.heading);
+  camera->forward[2] = 0.0f;
+  camera->up[0] = 0.0f;
+  camera->up[1] = 0.0f;
+  camera->up[2] = 1.0f;
+  camera->fov_degrees = kCameraFov;
+}
+
 bool RunGuest(const Guest& guest, IDirect3DDevice9* device, HWND window,
               const multiverse::InitParams& init, IDirect3DTexture9* target,
               IDirect3DSurface9* depth, int frames, const std::string& prefix) {
@@ -223,19 +243,23 @@ bool RunGuest(const Guest& guest, IDirect3DDevice9* device, HWND window,
   std::printf("init ok\n");
   multiverse::InputFrame input = {};
   multiverse::CameraOverride camera = {};
+  multiverse::PlayerState player = {};
+  int ready_frame = 0;
   for (int frame = 1; frame <= frames; ++frame) {
     PumpMessages();
+    if (ready_frame == 0 && guest.is_ready(&player)) {
+      ready_frame = frame;
+      std::printf("ready frame=%d at %.2f %.2f %.2f heading %.3f\n", frame,
+                  player.position[0], player.position[1], player.position[2],
+                  player.heading);
+    }
+    const int since_ready = ready_frame == 0 ? -1 : frame - ready_frame;
+    const bool portal_view = since_ready >= 0 && since_ready < kPortalFrames;
+    const bool walking = since_ready >= kPortalFrames;
+    if (since_ready > kPortalFrames + kWalkFrames) break;
+    LookFromPlayer(player, portal_view, &camera);
     input.has_focus = 1;
-    input.key_down['W'] = frame >= kWalkFrom ? 1 : 0;
-    camera.enabled = frame >= kCameraFrom && frame < kCameraTo ? 1 : 0;
-    camera.position[0] = 1000.0f;
-    camera.position[1] = -900.0f;
-    camera.position[2] = 120.0f;
-    camera.forward[0] = 0.0f;
-    camera.forward[1] = 1.0f;
-    camera.forward[2] = -0.3f;
-    camera.up[2] = 1.0f;
-    camera.fov_degrees = kCameraFov;
+    input.key_down['W'] = walking ? 1 : 0;
     multiverse::StepParams step = {};
     step.dt_seconds = kStepSeconds;
     step.target = target;
@@ -250,11 +274,19 @@ bool RunGuest(const Guest& guest, IDirect3DDevice9* device, HWND window,
       return false;
     }
     DrawHostFrame(device);
-    if (frame % kSaveEvery == 0 || frame == kCameraFrom + 30) {
+    const bool checkpoint = since_ready == kPortalFrames - 1 ||
+                            since_ready == kPortalFrames + kWalkFrames;
+    if (checkpoint || (ready_frame == 0 && frame % kSaveEvery == 0)) {
       const std::string path = prefix + std::to_string(frame) + ".bmp";
       std::printf("frame %d saved=%d\n", frame,
                   SaveTarget(device, target, path) ? 1 : 0);
     }
+  }
+  if (ready_frame != 0) {
+    multiverse::PlayerState end = {};
+    guest.is_ready(&end);
+    std::printf("walked to %.2f %.2f %.2f\n", end.position[0], end.position[1],
+                end.position[2]);
   }
   guest.shutdown();
   std::printf("shutdown ok\n");
@@ -283,9 +315,11 @@ int main(int argc, char** argv) {
       reinterpret_cast<InitFn>(GetProcAddress(module, "MultiverseEngine_Init"));
   guest.step =
       reinterpret_cast<StepFn>(GetProcAddress(module, "MultiverseEngine_Step"));
+  guest.is_ready = reinterpret_cast<IsReadyFn>(
+      GetProcAddress(module, "MultiverseEngine_IsReady"));
   guest.shutdown = reinterpret_cast<VoidFn>(
       GetProcAddress(module, "MultiverseEngine_Shutdown"));
-  if (!guest.init || !guest.step || !guest.shutdown) {
+  if (!guest.init || !guest.step || !guest.is_ready || !guest.shutdown) {
     std::printf("missing exports\n");
     return 1;
   }
