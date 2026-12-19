@@ -5,15 +5,12 @@
 
 #include <cmath>
 #include <optional>
-#include <span>
 #include <string>
 
 #include "bridge/channel.h"
 #include "bridge/protocol.h"
 #include "bridge/region_name.h"
 #include "core/files/log.h"
-#include "core/keys.h"
-#include "plugins/portals/gameplay/bridge/street.h"
 #include "portal/portal_renderer.h"
 
 namespace multiverse::portals {
@@ -23,7 +20,6 @@ constexpr std::uint64_t kProbeMs = 1000;
 // A peer that has sent nothing for this long is not publishing.
 constexpr std::uint64_t kPictureLifeMs = 2000;
 constexpr float kFarPlane = 1000.0f;
-constexpr int kModeHotkey = VK_F9;
 
 // Whether the peer's process has ended. One yet to join has not.
 bool HasPeerExited(const bridge::SharedRegion& region) {
@@ -177,45 +173,6 @@ void BridgeDoorway::TakePicture(IDirect3DDevice9* device) {
   bridge::ReleasePicture(incoming);
 }
 
-void BridgeDoorway::CycleModeOnHotkey() {
-  DWORD front = 0;
-  GetWindowThreadProcessId(GetForegroundWindow(), &front);
-  const bool is_focused = front == GetCurrentProcessId();
-  const bool is_down =
-      is_focused && core::IsKeyHeld(GetAsyncKeyState(kModeHotkey));
-  const bool is_new_press = is_down && !is_mode_key_held_;
-  is_mode_key_held_ = is_down;
-  if (!is_new_press) {
-    return;
-  }
-  const int next =
-      (static_cast<int>(mode_) + 1) % static_cast<int>(Mode::kCount);
-  mode_ = static_cast<Mode>(next);
-  core::Log("bridge: doorway mode %d", next);
-}
-
-void BridgeDoorway::TakeScenery() {
-  if (!scenery_mapping_.Open(false)) {
-    return;
-  }
-  const bridge::SceneryLayout& layout = scenery_mapping_.Layout();
-  const std::uint32_t scans = layout.scans.load(std::memory_order_acquire);
-  const bool has_moved = scenery_floor_.x != door_.floor.x ||
-                         scenery_floor_.y != door_.floor.y ||
-                         scenery_floor_.z != door_.floor.z;
-  const bool is_new = scans != 0 && (scans != scans_ || has_moved);
-  if (!is_new) {
-    return;
-  }
-  if (scenery_.empty()) {
-    core::Log("bridge: the peer's street has arrived");
-  }
-  scans_ = scans;
-  scenery_floor_ = door_.floor;
-  PlaceStreet(layout.points[scans % bridge::kScenerySlots], door_.floor,
-              scenery_);
-}
-
 void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
                            const core::View& view, const core::Vector3& player,
                            float heading) {
@@ -225,14 +182,7 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
   door_ = door;
   view_ = view;
   SendPose(view, player, heading);
-  CycleModeOnHotkey();
-  const bool is_held_still = mode_ == Mode::kStill && picture_time_ != 0;
-  if (is_held_still) {
-    picture_time_ = GetTickCount64();  // Still alive, just not replaced.
-  } else {
-    TakePicture(device);
-  }
-  TakeScenery();
+  TakePicture(device);
   const bool is_publishing =
       picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
   is_shown_ = is_publishing;
@@ -269,12 +219,8 @@ void BridgeDoorway::Draw(IDirect3DDevice9* device,
   const bool is_drawn =
       is_shown_ && transfer_ && portal::IsInFront(here, view_);
   if (is_drawn) {
-    const std::span<const core::Vector3> shape =
-        mode_ == Mode::kFlat ? std::span<const core::Vector3>() : scenery_;
-    portal::DrawPortal(
-        device, here,
-        {transfer_->Texture(), picture_view_, shape, bridge::kSceneryColumns},
-        eye);
+    portal::DrawPortal(device, here, {transfer_->Texture(), picture_view_},
+                       eye);
   }
 }
 

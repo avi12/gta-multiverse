@@ -6,8 +6,6 @@ host (San Andreas) and a 64-bit D3D12 peer (GTA V Enhanced).
 - `protocol.h` shared-memory layout; `channel` pose seqlock and picture triple
   buffer; `shared_region` mapping and events; `d3d9_transfer`, `d3d12_transfer`
   picture copies.
-- `scenery/` the shape of the peer's street, its own mapping: measured by
-  `plugins/gta5/scenery`, drawn by `portal` so late pictures stay right.
 - `region_name.h` the name both games meet under; San Andreas' end of it is
   `plugins/portals/gameplay/bridge`, which never creates the region.
 - Pictures go through CPU memory: a plain (non-Ex) D3D9 device cannot create

@@ -108,7 +108,6 @@ set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 # The half of the portals the running game swaps in when rebuilt.
 add_library(multiverse_gameplay SHARED
             src/plugins/portals/gameplay/bridge/doorway.cc
-            src/plugins/portals/gameplay/bridge/street.cc
             src/plugins/portals/gameplay/swap/engines.cc
             src/plugins/portals/gameplay/exports.cc
             src/plugins/portals/gameplay/frames.cc
