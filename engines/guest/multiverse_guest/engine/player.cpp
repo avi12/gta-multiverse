@@ -116,9 +116,10 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     player->heading = FindPlayerHeading();
     const CPlayerPed* ped = FindPlayerPed();
     player->gait = ped->m_fMoveSpeed;
-    const CCam& cam = TheCamera.Cams[TheCamera.ActiveCam];
-    multiverse_guest::Store(cam.Source, player->camera_position);
-    multiverse_guest::Store(cam.Front, player->camera_forward);
+    // The camera the frame is drawn with: during a sweep (out of a car) the
+    // active mode's own camera is already at the sweep's end.
+    multiverse_guest::Store(TheCamera.GetPosition(), player->camera_position);
+    multiverse_guest::Store(TheCamera.GetForward(), player->camera_forward);
   }
   return true;
 }
