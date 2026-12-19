@@ -10,6 +10,7 @@
 #include <d3d9.h>
 #include <windows.h>
 
+#include <cmath>
 #include <filesystem>
 #include <iterator>
 #include <optional>
@@ -35,9 +36,11 @@ constexpr wchar_t kGuestLogFile[] = L"multiverse_guest.log";
 constexpr wchar_t kDefaultEngine[] = L"multiverse\\multiverse_reVC.dll";
 
 constexpr int kGameStateInGame = 9;
-// Frames the player must have existed for, so the guest loads only once the
-// start-up teleport and fade are over.
-constexpr int kSettleFrames = 300;
+// Frames the player must have stayed put before the guest loads or the
+// doorway is placed, so neither happens in the middle of the start-up moves.
+constexpr int kSettleFrames = 720;
+// Moving farther than this in one frame is a teleport.
+constexpr float kTeleportDistance = 5.0f;
 constexpr float kDoorwayAheadHost = 6.0f;
 constexpr float kDoorwayAheadGuest = 2.0f;
 constexpr float kPedCentreHeight = 1.0f;
@@ -49,10 +52,10 @@ struct State {
   portal::GuestPaths paths;
   portal::GuestWorld guest;
   std::optional<portal::Portal> door;
-  portal::Anchor host_anchor = {};
+  sa::Vector3 last_player = {};
   LARGE_INTEGER last_tick = {};
-  int frames_in_game = 0;
-  bool start_failed = false;
+  int settled_frames = 0;
+  bool booted = false;  // Tried once; a failed or faulted guest stays off.
   bool visible = false;
 };
 
@@ -86,17 +89,39 @@ std::optional<portal::View> HostView() {
                       ToPortal(camera->up), camera->tan_half_vertical_fov};
 }
 
-// Boots the guest and places the doorway in front of the player.
-void Start(State& state) {
-  const sa::Vector3 player = sa::PlayerPosition();
-  multiverse::PlayerState here = {{player.x, player.y, player.z},
-                                  sa::PlayerHeading()};
-  state.host_anchor =
-      portal::DoorwayAhead(here, kDoorwayAheadHost, kPedCentreHeight);
+void Boot(State& state) {
+  state.booted = true;
   D3DDEVICE_CREATION_PARAMETERS creation = {};
   Device()->GetCreationParameters(&creation);
-  state.start_failed =
-      !state.guest.Start(state.paths, creation.hFocusWindow, Device());
+  state.guest.Start(state.paths, creation.hFocusWindow, Device());
+}
+
+// Forgets the doorway when the player is teleported away from it.
+void TrackPlayer(State& state) {
+  const sa::Vector3 player = sa::PlayerPosition();
+  if (std::hypot(player.x - state.last_player.x,
+                 player.y - state.last_player.y) > kTeleportDistance) {
+    state.settled_frames = 0;
+    state.door.reset();
+  }
+  state.last_player = player;
+  ++state.settled_frames;
+}
+
+// Stands the doorway ahead of the camera rather than of CJ, so it is in view.
+void PlaceDoor(State& state, const portal::View& view,
+               const multiverse::PlayerState& guest_player) {
+  const sa::Vector3& player = state.last_player;
+  const multiverse::PlayerState here = {
+      {player.x, player.y, player.z},
+      std::atan2(-view.forward.x, view.forward.y)};
+  portal::Portal door;
+  door.host = portal::DoorwayAhead(here, kDoorwayAheadHost, kPedCentreHeight);
+  door.guest =
+      portal::DoorwayAhead(guest_player, kDoorwayAheadGuest, kPedCentreHeight);
+  state.door = door;
+  core::Log("portal open at %.1f %.1f %.1f", door.host.floor.x,
+            door.host.floor.y, door.host.floor.z);
 }
 
 // Runs between frames: loads the guest, then advances it for this camera.
@@ -104,15 +129,14 @@ void OnFrame() {
   State& state = GetState();
   const float seconds = SecondsSinceLastFrame(state);
   state.visible = false;
-  if (state.start_failed || Device() == nullptr) return;
-  if (*reinterpret_cast<const int*>(sa::address::kGameState) !=
-      kGameStateInGame) {
+  if (Device() == nullptr || *reinterpret_cast<const int*>(
+                                 sa::address::kGameState) != kGameStateInGame) {
     return;
   }
-  if (!state.guest.running()) {
-    if (!state.door && ++state.frames_in_game == kSettleFrames) Start(state);
-    return;
-  }
+  TrackPlayer(state);
+  const bool settled = state.settled_frames >= kSettleFrames;
+  if (!state.booted && settled) Boot(state);
+  if (!state.guest.running()) return;
 
   multiverse::CameraOverride camera = {};
   multiverse::PlayerState player = {};
@@ -120,17 +144,10 @@ void OnFrame() {
     state.guest.Step(seconds, camera, 0.0f);  // Still playing its intro.
     return;
   }
-  if (!state.door) {
-    portal::Portal door;
-    door.host = state.host_anchor;
-    door.guest =
-        portal::DoorwayAhead(player, kDoorwayAheadGuest, kPedCentreHeight);
-    state.door = door;
-    core::Log("portal open at %.1f %.1f %.1f", door.host.floor.x,
-              door.host.floor.y, door.host.floor.z);
-  }
   const auto view = HostView();
-  if (!view || !portal::IsInFront(*state.door, *view) ||
+  if (!view) return;
+  if (!state.door && settled) PlaceDoor(state, *view, player);
+  if (!state.door || !portal::IsInFront(*state.door, *view) ||
       portal::Distance(*state.door, *view) > kActiveDistance) {
     return;
   }
