@@ -24,7 +24,8 @@ RayFan FanOf(const bridge::Pose& pose, float aspect) {
   const bridge::Vector3 right = {.x = (forward.y * up.z) - (forward.z * up.y),
                                  .y = (forward.z * up.x) - (forward.x * up.z),
                                  .z = (forward.x * up.y) - (forward.y * up.x)};
-  const float half_height = std::tan(pose.vertical_fov / 2.0F);
+  const float half_height =
+      std::tan(pose.vertical_fov / 2.0F) * bridge::kDepthMargin;
   return {.origin = ToLosSantos(pose.camera_position),
           .forward = forward,
           .right = right,

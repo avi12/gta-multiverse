@@ -18,10 +18,10 @@ namespace multiverse::gta5 {
 namespace {
 
 // The longest one frame spends on rays.
-constexpr std::chrono::milliseconds kBudget{4};
+constexpr std::chrono::milliseconds kBudget{8};
 constexpr float kReachMetres = 300.0F;
-// The map, objects and foliage: what stays put.
-constexpr int kScenery = 1 | 16 | 256;
+// The map, vehicles, people, objects and foliage.
+constexpr int kSolid = 1 | 2 | 4 | 8 | 16 | 256;
 constexpr int kProbeOptions = 7;
 constexpr float kAspect = 16.0F / 9.0F;
 constexpr ULONGLONG kLogMilliseconds = 10000;
@@ -29,7 +29,7 @@ constexpr ULONGLONG kLogMilliseconds = 10000;
 float Measure(const RayFan& fan, std::size_t cell, Entity ignored) {
   const bridge::Vector3 end = PointOn(fan, cell, kReachMetres);
   const int probe = WORLDPROBE::_CAST_RAY_POINT_TO_POINT(
-      fan.origin.x, fan.origin.y, fan.origin.z, end.x, end.y, end.z, kScenery,
+      fan.origin.x, fan.origin.y, fan.origin.z, end.x, end.y, end.z, kSolid,
       ignored, kProbeOptions);
   BOOL is_hit = FALSE;
   Vector3 at = {};

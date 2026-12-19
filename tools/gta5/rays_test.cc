@@ -28,10 +28,10 @@ int main() {
   const bridge::Vector3 top_left = multiverse::gta5::PointOn(fan, 0, kAway);
   const bridge::Vector3 bottom_right =
       multiverse::gta5::PointOn(fan, bridge::kDepthCells - 1, kAway);
-  const bool is_left = IsNear(top_left.x - fan.origin.x, -20.0F);
-  const bool is_high = IsNear(top_left.z - fan.origin.z, 10.0F);
-  const bool is_right = IsNear(bottom_right.x - fan.origin.x, 20.0F);
-  const bool is_low = IsNear(bottom_right.z - fan.origin.z, -10.0F);
+  const bool is_left = IsNear(top_left.x - fan.origin.x, -25.0F);
+  const bool is_high = IsNear(top_left.z - fan.origin.z, 12.5F);
+  const bool is_right = IsNear(bottom_right.x - fan.origin.x, 25.0F);
+  const bool is_low = IsNear(bottom_right.z - fan.origin.z, -12.5F);
   const bool is_measured =
       IsNear(multiverse::gta5::MetresAhead(fan, bottom_right), kAway);
   const bool is_right_fan =

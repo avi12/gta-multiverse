@@ -16,13 +16,15 @@ namespace multiverse::portal {
 namespace {
 
 // Cells of the surface, two to each ray spacing.
-constexpr int kColumns = 192;
-constexpr int kRows = 108;
+constexpr int kColumns = 240;
+constexpr int kRows = 135;
 constexpr int kVertices = (kColumns + 1) * (kRows + 1);
 constexpr int kIndicesPerCell = 6;
 // Further than this, in metres, is as good as the sky.
 constexpr float kFarthest = 500.0f;
 constexpr float kHalf = 0.5f;
+// Rays this many times nearer than their neighbours are an object's edge.
+constexpr float kEdgeRatio = 1.5f;
 constexpr DWORD kStencilMark = 1;
 
 struct ScreenPoint {
@@ -236,7 +238,9 @@ void DepthFrame::Poll() {
 }
 
 // Blends the four rays around the spot by their nearness, which is exact over a
-// flat surface and takes the sky as infinitely far.
+// flat surface and takes the sky as infinitely far. Across an object's edge the
+// object wins, so that it keeps its shape instead of stretching into what is
+// behind it.
 float DepthFrame::At(float across, float down) const {
   const bool is_empty = metres_.empty();
   if (is_empty) {
@@ -248,21 +252,28 @@ float DepthFrame::At(float across, float down) const {
       std::clamp(static_cast<int>(column_at), 0, bridge::kDepthColumns - 2);
   const int top =
       std::clamp(static_cast<int>(row_at), 0, bridge::kDepthRows - 2);
-  const auto nearness = [this](int column, int row) {
-    const float metres =
-        metres_[static_cast<std::size_t>(row) * bridge::kDepthColumns +
-                static_cast<std::size_t>(column)];
-    const bool is_sky = metres <= 0.0f;
-    return is_sky ? 0.0f : 1.0f / metres;
-  };
-  const float upper = std::lerp(nearness(left, top), nearness(left + 1, top),
-                                column_at - static_cast<float>(left));
-  const float lower =
-      std::lerp(nearness(left, top + 1), nearness(left + 1, top + 1),
-                column_at - static_cast<float>(left));
-  const float blend = std::lerp(upper, lower, row_at - static_cast<float>(top));
-  const bool is_sky = blend <= 0.0f;
-  return is_sky ? 0.0f : 1.0f / blend;
+  const std::array<float, 4> around = {
+      Nearness(left, top), Nearness(left + 1, top), Nearness(left, top + 1),
+      Nearness(left + 1, top + 1)};
+  const auto [farthest, nearest] =
+      std::minmax_element(around.begin(), around.end());
+  const float right_share = column_at - static_cast<float>(left);
+  const float lower_share = row_at - static_cast<float>(top);
+  const float blend =
+      std::lerp(std::lerp(around[0], around[1], right_share),
+                std::lerp(around[2], around[3], right_share), lower_share);
+  const bool is_edge = *nearest > *farthest * kEdgeRatio;
+  const float chosen = is_edge ? *nearest : blend;
+  const bool is_sky = chosen <= 0.0f;
+  return is_sky ? 0.0f : 1.0f / chosen;
+}
+
+float DepthFrame::Nearness(int column, int row) const {
+  const float metres =
+      metres_[static_cast<std::size_t>(row) * bridge::kDepthColumns +
+              static_cast<std::size_t>(column)];
+  const bool is_sky = metres <= 0.0f;
+  return is_sky ? 0.0f : 1.0f / metres;
 }
 
 void DrawDepthMesh(IDirect3DDevice9* device, const Portal& portal,

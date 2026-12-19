@@ -9,13 +9,17 @@
 
 namespace bridge {
 
-inline constexpr wchar_t kDepthName[] = L"Local\\gta_multiverse_depth_v7";
-inline constexpr int kDepthColumns = 96;
-inline constexpr int kDepthRows = 54;
+inline constexpr wchar_t kDepthName[] = L"Local\\gta_multiverse_depth_v8";
+inline constexpr int kDepthColumns = 160;
+inline constexpr int kDepthRows = 90;
 inline constexpr std::size_t kDepthCells =
     std::size_t{kDepthColumns} * std::size_t{kDepthRows};
 
-// Rows run from the top, and the outermost rays lie on the picture's edges.
+// How much wider than the camera the rays spread, so that a turn made while
+// they are on their way stays covered.
+inline constexpr float kDepthMargin = 1.25F;
+
+// Rows run from the top, and the outermost rays lie on the widened edges.
 struct DepthBlock {
   // Odd while it is written, 0 before the first one.
   std::atomic<std::uint32_t> sequence;

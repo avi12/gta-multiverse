@@ -36,6 +36,9 @@ class DepthFrame {
   [[nodiscard]] float At(float across, float down) const;
 
  private:
+  // One over the metres of a ray, 0 for the sky.
+  [[nodiscard]] float Nearness(int column, int row) const;
+
   // Maps the shared block once the game has made it.
   bool Map();
 

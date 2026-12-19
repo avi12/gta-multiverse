@@ -242,7 +242,9 @@ void BridgeDoorway::DrawDepth(IDirect3DDevice9* device,
   if (!is_known) {
     return;
   }
-  portal::DrawDepthMesh(device, here, depth_, {drawn.view, picture_view_},
+  core::View fan = drawn.view;
+  fan.tan_half_vertical_fov *= bridge::kDepthMargin;
+  portal::DrawDepthMesh(device, here, depth_, {fan, picture_view_},
                         transfer_->Texture());
 }
 
