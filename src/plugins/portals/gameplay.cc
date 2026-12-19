@@ -8,8 +8,8 @@
 #include <numbers>
 #include <optional>
 
-#include "core/log.h"
-#include "core/memory.h"
+#include "core/files/log.h"
+#include "core/memory/memory.h"
 #include "plugins/portals/gameplay_api.h"
 #include "plugins/portals/session.h"
 #include "portal/portal_math.h"

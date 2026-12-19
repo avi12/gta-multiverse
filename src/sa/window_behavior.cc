@@ -4,10 +4,10 @@
 
 #include <iterator>
 
-#include "core/log.h"
-#include "core/memory.h"
+#include "core/files/log.h"
+#include "core/memory/memory.h"
+#include "core/memory/patch.h"
 #include "core/monitor.h"
-#include "core/patch.h"
 #include "sa/addresses.h"
 #include "sa/startup.h"
 

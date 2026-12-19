@@ -22,12 +22,12 @@ target_include_directories(plugin_sdk_injector SYSTEM INTERFACE
 
 # Engine-agnostic helpers shared by every game module.
 add_library(multiverse_core STATIC
-  src/core/bitmap.cc
-  src/core/log.cc
+  src/core/files/bitmap.cc
+  src/core/files/log.cc
   src/core/monitor.cc
-  src/core/paths.cc
-  src/core/patch.cc
-  src/core/shadow_copy.cc
+  src/core/files/paths.cc
+  src/core/memory/patch.cc
+  src/core/files/shadow_copy.cc
 )
 target_include_directories(multiverse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector)
@@ -49,7 +49,7 @@ target_link_libraries(portal_preview PRIVATE multiverse_portal)
 # on demand; the target keeps it in the compile database that lint reads.
 add_executable(test_host EXCLUDE_FROM_ALL tools/test_host/test_host.cc
                tools/test_host/crash_report.cc
-               src/core/bitmap.cc)
+               src/core/files/bitmap.cc)
 target_include_directories(test_host PRIVATE ${PROJECT_SOURCE_DIR}/src
                                              ${PROJECT_SOURCE_DIR}/tools)
 target_link_libraries(test_host PRIVATE d3d9 dbghelp)

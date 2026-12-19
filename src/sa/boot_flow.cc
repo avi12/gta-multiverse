@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <iterator>
 
-#include "core/patch.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {

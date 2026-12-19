@@ -1,7 +1,7 @@
 #include "sa/frame_limiter.h"
 
-#include "core/log.h"
-#include "core/memory.h"
+#include "core/files/log.h"
+#include "core/memory/memory.h"
 #include "core/monitor.h"
 #include "sa/addresses.h"
 #include "sa/startup.h"

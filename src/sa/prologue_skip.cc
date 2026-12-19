@@ -5,9 +5,9 @@
 #include <span>
 #include <string_view>
 
-#include "core/log.h"
-#include "core/memory.h"
-#include "core/patch.h"
+#include "core/files/log.h"
+#include "core/memory/memory.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 #include "sa/frame_events.h"
 #include "sa/player.h"

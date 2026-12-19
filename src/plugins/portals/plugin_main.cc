@@ -12,9 +12,9 @@
 #include <iterator>
 #include <vector>
 
-#include "core/log.h"
-#include "core/memory.h"
-#include "core/paths.h"
+#include "core/files/log.h"
+#include "core/files/paths.h"
+#include "core/memory/memory.h"
 #include "plugins/portals/host.h"
 
 namespace multiverse::portals {

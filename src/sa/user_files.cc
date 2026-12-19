@@ -5,8 +5,8 @@
 #include <cstring>
 #include <string>
 
-#include "core/log.h"
-#include "core/patch.h"
+#include "core/files/log.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 #include "sa/startup.h"
 

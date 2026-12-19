@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-#include "core/patch.h"
+#include "core/memory/patch.h"
 
 namespace multiverse::sa::address {
 

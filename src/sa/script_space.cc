@@ -1,6 +1,6 @@
 #include "sa/script_space.h"
 
-#include "core/memory.h"
+#include "core/memory/memory.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {

@@ -1,10 +1,10 @@
-#include "core/patch.h"
+#include "core/memory/patch.h"
 
 #include <cstring>
 #include <injector/injector.hpp>
 #include <vector>
 
-#include "core/log.h"
+#include "core/files/log.h"
 
 namespace multiverse::core {
 namespace {

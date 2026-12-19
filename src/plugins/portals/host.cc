@@ -4,9 +4,9 @@
 
 #include <memory>
 
-#include "core/log.h"
-#include "core/memory.h"
-#include "core/shadow_copy.h"
+#include "core/files/log.h"
+#include "core/files/shadow_copy.h"
+#include "core/memory/memory.h"
 #include "plugins/portals/gameplay_api.h"
 #include "sa/frame_events.h"
 #include "sa/scene_events.h"

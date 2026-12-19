@@ -11,10 +11,10 @@
 #include <numbers>
 #include <vector>
 
-#include "core/bitmap.h"
-#include "core/log.h"
-#include "core/memory.h"
-#include "core/patch.h"
+#include "core/files/bitmap.h"
+#include "core/files/log.h"
+#include "core/memory/memory.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 #include "sa/frame_events.h"
 

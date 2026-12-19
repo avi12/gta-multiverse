@@ -15,8 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "core/bitmap.h"
-#include "core/log.h"
+#include "core/files/bitmap.h"
+#include "core/files/log.h"
 #include "portal/guest_world.h"
 #include "portal/portal_math.h"
 #include "portal/portal_renderer.h"

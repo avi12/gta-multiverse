@@ -1,7 +1,7 @@
 // Writes captured frames to disk.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_BITMAP_H_
-#define GTA_MULTIVERSE_SRC_CORE_BITMAP_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_FILES_BITMAP_H_
+#define GTA_MULTIVERSE_SRC_CORE_FILES_BITMAP_H_
 
 #include <windows.h>
 
@@ -22,4 +22,4 @@ bool WriteBitmap(const std::filesystem::path& path, const Pixels& pixels);
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_BITMAP_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_FILES_BITMAP_H_

@@ -1,8 +1,8 @@
 // Copies of DLLs to load from, so the originals stay free to be rebuilt and
 // installed while the game runs.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_SHADOW_COPY_H_
-#define GTA_MULTIVERSE_SRC_CORE_SHADOW_COPY_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_FILES_SHADOW_COPY_H_
+#define GTA_MULTIVERSE_SRC_CORE_FILES_SHADOW_COPY_H_
 
 #include <filesystem>
 
@@ -14,4 +14,4 @@ std::filesystem::path ShadowCopy(const std::filesystem::path& library);
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_SHADOW_COPY_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_FILES_SHADOW_COPY_H_

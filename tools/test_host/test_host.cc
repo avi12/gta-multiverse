@@ -16,8 +16,8 @@
 #include <exception>
 #include <string>
 
-#include "core/bitmap.h"
-#include "core/memory.h"
+#include "core/files/bitmap.h"
+#include "core/memory/memory.h"
 #include "engine_api/engine_api.h"
 #include "test_host/crash_report.h"
 

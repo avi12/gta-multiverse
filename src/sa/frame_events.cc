@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "core/patch.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {

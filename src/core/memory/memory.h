@@ -2,8 +2,8 @@
 // the one place that reinterprets bits, so no other code needs a
 // reinterpret_cast.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_MEMORY_H_
-#define GTA_MULTIVERSE_SRC_CORE_MEMORY_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_MEMORY_MEMORY_H_
+#define GTA_MULTIVERSE_SRC_CORE_MEMORY_MEMORY_H_
 
 #include <windows.h>
 
@@ -34,4 +34,4 @@ Function FunctionFrom(FARPROC exported) {
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_MEMORY_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_MEMORY_MEMORY_H_

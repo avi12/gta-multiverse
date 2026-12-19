@@ -1,7 +1,7 @@
 // Well-known folders, resolved from the running game executable.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_PATHS_H_
-#define GTA_MULTIVERSE_SRC_CORE_PATHS_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_FILES_PATHS_H_
+#define GTA_MULTIVERSE_SRC_CORE_FILES_PATHS_H_
 
 #include <filesystem>
 
@@ -16,4 +16,4 @@ std::filesystem::path PluginDirectory();
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_PATHS_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_FILES_PATHS_H_

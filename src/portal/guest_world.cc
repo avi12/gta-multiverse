@@ -3,9 +3,9 @@
 #include <numbers>
 #include <string>
 
-#include "core/log.h"
-#include "core/memory.h"
-#include "core/shadow_copy.h"
+#include "core/files/log.h"
+#include "core/files/shadow_copy.h"
+#include "core/memory/memory.h"
 
 namespace multiverse::portal {
 namespace {

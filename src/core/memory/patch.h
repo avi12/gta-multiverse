@@ -2,13 +2,13 @@
 // the ones we expect, so a different exe version or a conflicting mod makes
 // a patch skip (and log) instead of corrupting code.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_PATCH_H_
-#define GTA_MULTIVERSE_SRC_CORE_PATCH_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_MEMORY_PATCH_H_
+#define GTA_MULTIVERSE_SRC_CORE_MEMORY_PATCH_H_
 
 #include <cstdint>
 #include <initializer_list>
 
-#include "core/memory.h"
+#include "core/memory/memory.h"
 
 namespace multiverse::core {
 
@@ -45,4 +45,4 @@ bool ReplaceImport(const char* name, Address slot, const void* hook,
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_PATCH_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_MEMORY_PATCH_H_

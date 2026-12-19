@@ -7,8 +7,8 @@
 #include <cstdio>
 #include <iterator>
 
-#include "core/log.h"
-#include "core/paths.h"
+#include "core/files/log.h"
+#include "core/files/paths.h"
 #include "plugins/quickstart/options.h"
 #include "sa/boot_flow.h"
 #include "sa/display_setup.h"

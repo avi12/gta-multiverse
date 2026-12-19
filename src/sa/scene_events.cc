@@ -1,6 +1,6 @@
 #include "sa/scene_events.h"
 
-#include "core/patch.h"
+#include "core/memory/patch.h"
 #include "sa/addresses.h"
 
 namespace multiverse::sa {

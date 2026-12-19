@@ -1,4 +1,4 @@
-#include "core/bitmap.h"
+#include "core/files/bitmap.h"
 
 #include <fstream>
 

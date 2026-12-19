@@ -1,7 +1,7 @@
 // Minimal append-only text log shared by every multiverse plugin.
 
-#ifndef GTA_MULTIVERSE_SRC_CORE_LOG_H_
-#define GTA_MULTIVERSE_SRC_CORE_LOG_H_
+#ifndef GTA_MULTIVERSE_SRC_CORE_FILES_LOG_H_
+#define GTA_MULTIVERSE_SRC_CORE_FILES_LOG_H_
 
 #include <filesystem>
 
@@ -18,4 +18,4 @@ void Log(const char* format, ...);
 
 }  // namespace multiverse::core
 
-#endif  // GTA_MULTIVERSE_SRC_CORE_LOG_H_
+#endif  // GTA_MULTIVERSE_SRC_CORE_FILES_LOG_H_
