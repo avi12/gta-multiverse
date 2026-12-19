@@ -6,12 +6,15 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "core/audio/default_device.h"
+#include "core/files/log.h"
 #include "core/memory/memory.h"
 #include "openal_forwards.h"
 
@@ -19,6 +22,7 @@ namespace {
 
 constexpr wchar_t kOpenAl[] = L"dsoal_openal.dll";
 constexpr DWORD kCheckMilliseconds = 1000;
+constexpr wchar_t kLog[] = L"scripts\\multiverse_portals.log";
 
 struct ALCdevice;
 using OpenDeviceFn = ALCdevice*(__cdecl*)(const char*);
@@ -43,7 +47,29 @@ Devices& Opened() {
   return devices;
 }
 
+// Appends to the portals' log beside the game, where the watcher reads.
+void OpenLog() {
+  std::array<wchar_t, MAX_PATH> game = {};
+  GetModuleFileNameW(nullptr, game.data(), static_cast<DWORD>(game.size()));
+  multiverse::core::AppendLog(std::filesystem::path(game.data()).parent_path() /
+                              kLog);
+}
+
+// Moves every open device to the default one. False if any stayed behind.
+bool MoveAll(ReopenDeviceFn reopen) {
+  const std::scoped_lock lock(Opened().mutex);
+  std::size_t stuck = 0;
+  for (ALCdevice* const device : Opened().open) {
+    const bool is_moved = reopen(device, nullptr, nullptr) != 0;  // Default.
+    stuck += is_moved ? 0 : 1;
+  }
+  multiverse::core::Log("audio: moved San Andreas' sound, %zu of %zu stuck",
+                        stuck, Opened().open.size());
+  return stuck == 0;
+}
+
 void FollowDefault() {
+  OpenLog();
   const auto reopen = Real<ReopenDeviceFn>("alcReopenDeviceSOFT");
   std::wstring followed = multiverse::core::DefaultPlaybackDevice();
   while (reopen) {
@@ -53,10 +79,10 @@ void FollowDefault() {
     if (is_unchanged) {
       continue;
     }
-    followed = current;
-    const std::scoped_lock lock(Opened().mutex);
-    for (ALCdevice* const device : Opened().open) {
-      reopen(device, nullptr, nullptr);  // A null name is the default.
+    // A device that has only just appeared may refuse, so try again until all
+    // have moved.
+    if (MoveAll(reopen)) {
+      followed = current;
     }
   }
 }
