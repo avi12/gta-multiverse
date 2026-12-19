@@ -55,6 +55,8 @@ class BridgeDoorway {
   };
   static constexpr std::size_t kRequestCount = 64;
 
+  // Page Up and Page Down nudge the peer's camera, to level the two grounds.
+  void LevelOnHotkeys();
   void SendPose(const core::View& view, const core::Vector3& player,
                 float heading);
   void TakePicture(IDirect3DDevice9* device);
@@ -77,6 +79,8 @@ class BridgeDoorway {
   portal::Anchor door_ = {};
   bool is_shown_ = false;
   bool has_logged_failure_ = false;
+  bool is_level_key_held_ = false;
+  float level_ = 0.0f;  // Added to the peer's camera height, in metres.
 };
 
 }  // namespace multiverse::portals
