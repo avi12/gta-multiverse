@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "core/files/fault.h"
 #include "core/files/log.h"
 #include "core/files/shadow_copy.h"
 #include "core/memory/memory.h"
@@ -43,13 +44,19 @@ class ScopedHostState {
   IDirect3DSurface9* depth_ = nullptr;
 };
 
+// Logs where a guest crashed, then lets the handler run.
+int ReportFault(const EXCEPTION_POINTERS* fault) {
+  core::LogFault(*fault->ExceptionRecord);
+  return EXCEPTION_EXECUTE_HANDLER;
+}
+
 // Runs a guest call, turning a crash inside it into `false`. Kept free of
 // objects with destructors, which SEH frames cannot unwind.
 template <typename Call>
 bool Guarded(Call call) {
   __try {
     return call();
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (ReportFault(GetExceptionInformation())) {
     return false;
   }
 }

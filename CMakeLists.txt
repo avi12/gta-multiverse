@@ -27,10 +27,11 @@ add_library(multiverse_core STATIC
   src/core/monitor.cc
   src/core/files/paths.cc
   src/core/memory/patch.cc
+  src/core/files/fault.cc
   src/core/files/shadow_copy.cc
 )
 target_include_directories(multiverse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector)
+target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector dbghelp)
 
 # Portals: guest engines on the host's device and the doorway that shows them.
 add_library(multiverse_portal STATIC

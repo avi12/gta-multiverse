@@ -63,7 +63,7 @@ index 2ce4e75..ee4fd2a 100644
 +#endif
  
 diff --git a/src/core/Frontend.cpp b/src/core/Frontend.cpp
-index 4f3f31a..263bb40 100644
+index 4f3f31a..61c73fa 100644
 --- a/src/core/Frontend.cpp
 +++ b/src/core/Frontend.cpp
 @@ -798,3 +798,5 @@ CMenuManager::CentreMousePointer()
@@ -72,6 +72,17 @@ index 4f3f31a..263bb40 100644
  		SetCursorPos(Point.x, Point.y);
 +#endif
  #elif defined RW_GL3
+@@ -1535,4 +1537,8 @@ CMenuManager::Draw()
+ 			case MENUACTION_SCREENRES:
+-				AsciiToUnicode(_psGetVideoModeList()[m_nDisplayVideoMode], unicodeTemp);
+-				rightText = unicodeTemp;
++				// A guest has no video mode of its own: the list may lack this one.
++				if (m_nDisplayVideoMode >= 0 && m_nDisplayVideoMode < _psGetNumVideModes() &&
++				    _psGetVideoModeList()[m_nDisplayVideoMode]) {
++					AsciiToUnicode(_psGetVideoModeList()[m_nDisplayVideoMode], unicodeTemp);
++					rightText = unicodeTemp;
++				}
+ 				break;
 diff --git a/src/core/Pad.cpp b/src/core/Pad.cpp
 index 60bb7a7..eb17d77 100644
 --- a/src/core/Pad.cpp
@@ -242,7 +253,7 @@ index a9e2972..b20b512 100644
 +	ms_pTxdPool = nil;	// allow Initialise again (guest re-init)
  }
 diff --git a/src/skel/win/win.cpp b/src/skel/win/win.cpp
-index baf9fdd..59213d2 100644
+index baf9fdd..0fe7882 100644
 --- a/src/skel/win/win.cpp
 +++ b/src/skel/win/win.cpp
 @@ -59,2 +59,6 @@ static RwBool		  ForegroundApp = TRUE;
@@ -273,14 +284,23 @@ index baf9fdd..59213d2 100644
 +	return;	// the host owns the cursor
 +#endif
  	POINT point;
-@@ -1425,2 +1441,6 @@ psSelectDevice()
+@@ -875,2 +891,8 @@ void _psSelectScreenVM(RwInt32 videoMode)
+ {
++#ifdef MULTIVERSE_GUEST
++	// The screen is the host's; changing its mode would reset the shared device.
++	RwBool MultiverseGuestIsActive(void);
++	if (MultiverseGuestIsActive())
++		return;
++#endif
+ 	RwTexDictionarySetCurrent( nil );
+@@ -1425,2 +1447,6 @@ psSelectDevice()
  	
 +#ifdef MULTIVERSE_GUEST
 +	if ( MultiverseGuestIsActive() )
 +		return MultiverseGuestSelectDevice();
 +#endif
  
-@@ -3430 +3450,112 @@ int strcasecmp(const char *str1, const char *str2)
+@@ -3430 +3456,112 @@ int strcasecmp(const char *str1, const char *str2)
  #endif
 +
 +#ifdef MULTIVERSE_GUEST

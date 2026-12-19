@@ -75,7 +75,7 @@ index 5b3f9aa..85b1237 100644
 +#endif
  
 diff --git a/src/core/Frontend.cpp b/src/core/Frontend.cpp
-index d6c2649..34347af 100644
+index d6c2649..33a7fbc 100644
 --- a/src/core/Frontend.cpp
 +++ b/src/core/Frontend.cpp
 @@ -611,3 +611,5 @@ CMenuManager::CentreMousePointer()
@@ -84,6 +84,17 @@ index d6c2649..34347af 100644
  		SetCursorPos(Point.x, Point.y);
 +#endif
  #elif defined RW_GL3
+@@ -1248,4 +1250,8 @@ CMenuManager::DrawStandardMenus(bool activeScreen)
+ 				case MENUACTION_SCREENRES:
+-					AsciiToUnicode(_psGetVideoModeList()[m_nDisplayVideoMode], unicodeTemp);
+-					rightText = unicodeTemp;
++					// A guest has no video mode of its own: the list may lack this one.
++					if (m_nDisplayVideoMode >= 0 && m_nDisplayVideoMode < _psGetNumVideModes() &&
++					    _psGetVideoModeList()[m_nDisplayVideoMode]) {
++						AsciiToUnicode(_psGetVideoModeList()[m_nDisplayVideoMode], unicodeTemp);
++						rightText = unicodeTemp;
++					}
+ 
 diff --git a/src/core/Pad.cpp b/src/core/Pad.cpp
 index e75510e..9d5e291 100644
 --- a/src/core/Pad.cpp
@@ -196,7 +207,7 @@ index 0bd2971..1ada8c2 100644
 +	ms_pTxdPool = nil;	// allow Initialise again (guest re-init)
  }
 diff --git a/src/skel/win/win.cpp b/src/skel/win/win.cpp
-index 21bd0eb..fd4a9f1 100644
+index 21bd0eb..b3bcbb8 100644
 --- a/src/skel/win/win.cpp
 +++ b/src/skel/win/win.cpp
 @@ -58,2 +58,6 @@ static RwBool		  ForegroundApp = TRUE;
@@ -227,14 +238,23 @@ index 21bd0eb..fd4a9f1 100644
 +	return;	// the host owns the cursor
 +#endif
  	POINT point;
-@@ -1424,2 +1440,6 @@ psSelectDevice()
+@@ -876,2 +892,8 @@ void _psSelectScreenVM(RwInt32 videoMode)
+ {
++#ifdef MULTIVERSE_GUEST
++	// The screen is the host's; changing its mode would reset the shared device.
++	RwBool MultiverseGuestIsActive(void);
++	if (MultiverseGuestIsActive())
++		return;
++#endif
+ 	RwTexDictionarySetCurrent( nil );
+@@ -1424,2 +1446,6 @@ psSelectDevice()
  	
 +#ifdef MULTIVERSE_GUEST
 +	if ( MultiverseGuestIsActive() )
 +		return MultiverseGuestSelectDevice();
 +#endif
  
-@@ -3460 +3480,114 @@ int strncasecmp(const char *str1, const char *str2, size_t len)
+@@ -3460 +3486,114 @@ int strncasecmp(const char *str1, const char *str2, size_t len)
  #endif
 +
 +#ifdef MULTIVERSE_GUEST
