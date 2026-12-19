@@ -6,10 +6,6 @@
 namespace multiverse::portal {
 namespace {
 
-// Beyond these in one frame the camera has cut rather than moved.
-constexpr float kCutMetres = 5.0f;
-constexpr float kCutCosine = 0.8f;
-
 constexpr float kDegreesPerRadian = 57.29577951f;
 constexpr float kMinimumNearClip = 0.3f;
 constexpr float kHalf = 0.5f;
@@ -105,21 +101,6 @@ bool IsInFront(const Portal& portal, const View& view) {
 float Distance(const Portal& portal, const View& view) {
   const Vector3 offset = Subtract(view.position, portal.host.floor);
   return std::hypot(offset.x, offset.y);
-}
-
-View Ahead(const View& before, const View& now, float frames) {
-  const Vector3 moved = Subtract(now.position, before.position);
-  const bool is_cut = Dot(moved, moved) > kCutMetres * kCutMetres ||
-                      Dot(before.forward, now.forward) < kCutCosine;
-  if (is_cut) {
-    return now;
-  }
-  const auto carried = [frames](const Vector3& from, const Vector3& to) {
-    return Add(to, Scale(Subtract(to, from), frames));
-  };
-  return {carried(before.position, now.position),
-          Normalized(carried(before.forward, now.forward)),
-          Normalized(carried(before.up, now.up)), now.tan_half_vertical_fov};
 }
 
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view) {

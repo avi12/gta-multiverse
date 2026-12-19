@@ -35,8 +35,8 @@ constexpr float kTeleportDistance = 5.0f;
 constexpr Vector3 kStartCentre = {2503.0f, -1683.0f, 12.4f};
 constexpr float kStartHeading = -std::numbers::pi_v<float> / 2.0f;
 constexpr float kViewingDistance = 9.0f;
-// How far above the doorway's floor San Andreas' camera is kept, so aiming
-// ahead of a quick tilt cannot put it under the ground.
+// How far above the doorway's floor San Andreas' camera is kept: the ground
+// beside its doorway can stand higher than the guest's.
 constexpr float kLowestHostEye = 0.5f;
 // Beyond this a guest is paused and its doorway not drawn.
 constexpr float kActiveDistance = 80.0f;
@@ -190,7 +190,7 @@ core::View SeenFrom(const portal::Portal& link, const core::View& camera) {
 
 // Fills the picture of each doorway the player of `current` can see.
 void DrawOtherWorlds(Session& session, World& current, float seconds,
-                     const core::View& view, const core::View& before) {
+                     const core::View& view) {
   for (std::size_t i_place = 0; i_place < PlaceCount(session); ++i_place) {
     const bool is_here = i_place == session.inside;
     const bool is_skipped = is_here || !IsOpen(session, i_place);
@@ -208,15 +208,12 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
                                    other->guest.Target(), view);
       continue;
     }
-    // San Andreas draws after this, and its picture is shown a frame later
-    // still, so its camera is aimed where the player's will be by then.
-    const multiverse::CameraOverride ahead = portal::GuestCamera(
-        link, portal::Ahead(before, view,
-                            static_cast<float>(session.picture_lag.Frames())));
-    core::View aimed = portal::ViewOf(ahead, view.tan_half_vertical_fov);
+    // Asked for where the player's camera is, not where it might be next: a
+    // guess shakes the doorway, and the picture is projected from wherever San
+    // Andreas really drew it.
+    core::View aimed = portal::ViewOf(camera, view.tan_half_vertical_fov);
     aimed.position.z =
         std::max(aimed.position.z, link.guest.floor.z + kLowestHostEye);
-    session.picture_lag.Requested(aimed);
     // What stands before the doorway would otherwise show inside it.
     sa::HoldCamera(aimed.position, core::Add(aimed.position, aimed.forward),
                    camera.near_clip);
@@ -286,14 +283,12 @@ void PlayInGuest(Session& session, World& current, float seconds) {
   const Vector3 position = PositionOf(player);
   session.last_position = position;
   const core::View view = ViewOf(player);
-  const core::View before_view = session.last_guest_view.value_or(view);
-  session.last_guest_view = view;
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view.forward);
     return;
   }
   if (!HasLeftGuest(session, player, before)) {
-    DrawOtherWorlds(session, current, seconds, view, before_view);
+    DrawOtherWorlds(session, current, seconds, view);
   }
 }
 
@@ -326,7 +321,6 @@ void DrawInHostWorld(Session& session) {
     const auto camera = sa::ActiveCamera();
     const bool is_wanted = session.hubs[kHostPlace].is_shown && camera;
     if (is_wanted) {
-      session.picture_lag.Drawn(*camera);
       current->guest.CaptureRenderTarget(
           DoorSlot(session.inside, kHostPlace),
           SeenFrom(Link(session, kHostPlace, session.inside), *camera));

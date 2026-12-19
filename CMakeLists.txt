@@ -37,7 +37,6 @@ target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector dbghelp)
 # Portals: guest engines on the host's device and the doorway that shows them.
 add_library(multiverse_portal STATIC
   src/portal/guest_world.cc
-  src/portal/picture_lag.cc
   src/portal/portal_math.cc
   src/portal/portal_renderer.cc
 )

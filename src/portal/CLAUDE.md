@@ -8,7 +8,6 @@ Direct3D 9 device and draws the doorway into it.
 | `guest_world.*` | one guest engine: load, step, capture, stop |
 | `portal_math.*` | doorway geometry, carrying a player across, guest cameras |
 | `portal_renderer.*` | the stencilled doorway and the full-screen view |
-| `picture_lag.*` | how many frames a guest's doorway picture lags |
 
 ## Contracts and traps
 
