@@ -22,10 +22,6 @@ std::uint8_t* ScriptSpace() {
   return core::FromAddress<std::uint8_t*>(base);
 }
 
-int& ScriptGlobalInt(std::size_t offset) {
-  return *core::FromAddress<int*>(core::AddressOf(ScriptSpace()) + offset);
-}
-
 float& ScriptGlobalFloat(std::size_t offset) {
   return *core::FromAddress<float*>(core::AddressOf(ScriptSpace()) + offset);
 }

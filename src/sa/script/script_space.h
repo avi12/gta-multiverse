@@ -13,7 +13,6 @@ namespace multiverse::sa {
 std::uint8_t* ScriptSpace();
 
 // Global variable at byte `offset` into the script space.
-int& ScriptGlobalInt(std::size_t offset);
 float& ScriptGlobalFloat(std::size_t offset);
 
 }  // namespace multiverse::sa

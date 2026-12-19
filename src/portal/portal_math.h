@@ -56,8 +56,6 @@ float Distance(const Portal& portal, const View& view);
 // The same player, as they stand relative to the other side of the doorway.
 multiverse::PlayerState ToGuest(const Portal& portal,
                                 const multiverse::PlayerState& host);
-multiverse::PlayerState ToHost(const Portal& portal,
-                               const multiverse::PlayerState& guest);
 
 // Where a camera going from `before` to `now` in one frame will be `frames`
 // later. A cut (a jump or a sharp turn) is not carried on.

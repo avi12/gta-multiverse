@@ -72,11 +72,6 @@ multiverse::PlayerState ToGuest(const Portal& portal,
   return Carry(portal.host, portal.guest, host);
 }
 
-multiverse::PlayerState ToHost(const Portal& portal,
-                               const multiverse::PlayerState& guest) {
-  return Carry(portal.guest, portal.host, guest);
-}
-
 Vector3 Facing(float heading) {
   return {-std::sin(heading), std::cos(heading), 0.0f};
 }
