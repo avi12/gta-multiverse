@@ -57,6 +57,16 @@ class BridgeDoorway {
   };
   static constexpr std::size_t kRequestCount = 64;
 
+  // How the picture is shown; F9 steps through them, to tell apart a fault in
+  // the peer's pictures from one in drawing them.
+  enum class Mode {
+    kLive,
+    kStill,
+    kFlat,
+    kCount
+  };
+
+  void CycleModeOnHotkey();
   void SendPose(const core::View& view, const core::Vector3& player,
                 float heading);
   void TakePicture(IDirect3DDevice9* device);
@@ -84,6 +94,8 @@ class BridgeDoorway {
   core::Vector3 scenery_floor_ = {};    // Where it was placed.
   bool is_shown_ = false;
   bool has_logged_failure_ = false;
+  bool is_mode_key_held_ = false;
+  Mode mode_ = Mode::kLive;
 };
 
 }  // namespace multiverse::portals
