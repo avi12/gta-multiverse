@@ -11,6 +11,7 @@
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/frames.h"
 #include "plugins/portals/gameplay/handover.h"
+#include "plugins/portals/gameplay/hooks/after_effects.h"
 #include "plugins/portals/gameplay_api.h"
 #include "plugins/portals/session.h"
 #include "sa/addresses.h"
@@ -61,11 +62,13 @@ void* MultiverseGameplayStart(const GuestConfig* guests,
   }
   multiverse::portals::RestoreRows(*session, *kept);
   multiverse::portals::TakeOver(*session, multiverse::portals::GameWindow());
+  multiverse::portals::DrawAfterEffects(*session);
   return session.release();
 }
 
 void MultiverseGameplayStop(void* state, KeptRows* kept) {
   const std::unique_ptr<Session> session(&StateOf(state));
+  multiverse::portals::StopDrawingAfterEffects();
   multiverse::portals::HandOver(*session, multiverse::portals::GameWindow());
   multiverse::portals::KeepRows(*session, *kept);
 }
@@ -88,8 +91,8 @@ void MultiverseGameplayFrame(void* state) {
   multiverse::portals::Play(session, seconds);
 }
 
-void MultiverseGameplayAfterWorld(void* state) {
-  multiverse::portals::DrawInHostWorld(StateOf(state));
+// Drawn from the effects hook instead (hooks/after_effects.h).
+void MultiverseGameplayAfterWorld(void* /*state*/) {
 }
 
 void MultiverseGameplayAfterHud(void* state) {

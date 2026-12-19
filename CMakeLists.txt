@@ -109,6 +109,7 @@ add_library(multiverse_gameplay SHARED
             src/plugins/portals/gameplay/exports.cc
             src/plugins/portals/gameplay/frames.cc
             src/plugins/portals/gameplay/handover.cc
+            src/plugins/portals/gameplay/hooks/after_effects.cc
             src/plugins/portals/gameplay/places.cc
             src/plugins/portals/gameplay/travel.cc)
 target_link_libraries(multiverse_gameplay
