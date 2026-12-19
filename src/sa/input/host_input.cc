@@ -53,7 +53,7 @@ multiverse::InputFrame ReadInput(HWND window) {
   }
   const auto& mouse =
       *core::FromAddress<const MouseState*>(address::kNewMouseState);
-  const bool is_as_read = Flag(address::kMouseAxesAsRead);
+  const bool is_as_read = Flag(address::kMenuActive);
   const int sign_x = !is_as_read && Flag(address::kMouseNegateX) ? -1 : 1;
   const int sign_y = !is_as_read && Flag(address::kMouseNegateY) ? -1 : 1;
   input.mouse_dx = static_cast<std::int32_t>(mouse.x) * sign_x;

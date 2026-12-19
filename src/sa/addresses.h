@@ -23,6 +23,7 @@ using core::Address;
 // movies, 5 initialises once, 6 sets up the front end, 7 shows the menu,
 // 8 starts the game, 9 is in-game.
 inline constexpr Address kGameState = 0xC8D4C0;
+inline constexpr int kGameStateInGame = 9;
 // Jump table of the `switch (gGameState)` at 0x748AA1 (disasm), one
 // 32-bit entry per state.
 inline constexpr Address kGameStateJumpTable = 0x748EF8;
@@ -80,10 +81,6 @@ inline constexpr Address kRsGlobalHeight = 0xC17048;
 // RsGlobal.maxFPS: the frame limiter's cap, set to 30 in RsInitialise
 // (0x619620, disasm; field from sdk skeleton.h).
 inline constexpr Address kRsGlobalMaxFps = 0xC1704C;
-// The main loop limits frames only while the menu's Frame Limiter is on:
-// `cmp [m_bPrefsFrameLimiter 0xBA6794], bl; jne limit` (disasm), followed
-// by the limiter at 0x748D81.
-inline constexpr Address kFrameLimiterCheck = 0x748D62;
 
 // Import address table slots of the game's window calls (pefile).
 inline constexpr Address kImportSetWindowPos = 0x8582E0;
@@ -126,9 +123,6 @@ inline constexpr Address kSelectDeviceStartCall = 0x7461AA;
 // `add eax, ScriptSpace` at 0x463DAD (disasm).
 inline constexpr Address kScriptSpace = 0xA49960;
 inline constexpr Address kScriptSpaceAddInstruction = 0x463DAD;
-// CRunningScript* CTheScripts::pActiveScripts, the running SCM threads
-// (sdk).
-inline constexpr Address kActiveScripts = 0xA8B42C;
 // `call CTheScripts::StartNewScript(ip)` inside the START_MISSION (0417)
 // opcode handler (disasm; callee 0x464C20 from sdk).
 inline constexpr Address kStartMissionNewScriptCall = 0x489A7A;
@@ -151,10 +145,9 @@ inline constexpr Address kRenderEffectsCall = 0x53EAD3;
 // `call Render2dStuff` (0x53E230, sdk) in Idle: the HUD (disasm).
 inline constexpr Address kRender2dStuffCall = 0x53EB12;
 // CPad::NewMouseControllerState (sdk), and the preferences CPad::UpdateMouse
-// (0x53F3C0, disasm) negates its axes by: unless kMouseAxesAsRead is set, a
-// nonzero kMouseNegateX / kMouseNegateY flips that axis.
+// (0x53F3C0, disasm) negates its axes by: unless the menu is up (kMenuActive),
+// a nonzero kMouseNegateX / kMouseNegateY flips that axis.
 inline constexpr Address kNewMouseState = 0xB73418;
-inline constexpr Address kMouseAxesAsRead = 0xBA67A4;
 inline constexpr Address kMouseNegateX = 0xBA6744;
 inline constexpr Address kMouseNegateY = 0xBA6745;
 // CPad::Pads[0] (0xB73458) .DisablePlayerControls (offset 0x10E, sdk).
@@ -181,8 +174,6 @@ inline constexpr Address kClockMinutes = 0xB70152;
 // int CTimeCycle::m_CurrentStoredValue (sdk CTimeCycle.cpp).
 inline constexpr Address kVectorToSun = 0xB7CA50;
 inline constexpr Address kTimeCycleStoredValue = 0xB79FD0;
-// CColourSet CTimeCycle::m_CurrentColours (sdk CTimeCycle.cpp).
-inline constexpr Address kCurrentColours = 0xB7C4A0;
 // float CWeather::Foggyness / CloudCoverage (sdk CWeather.cpp).
 inline constexpr Address kWeatherFoggyness = 0xC81300;
 inline constexpr Address kWeatherCloudCoverage = 0xC81304;

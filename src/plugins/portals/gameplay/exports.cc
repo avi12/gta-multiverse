@@ -20,8 +20,6 @@
 namespace multiverse::portals {
 namespace {
 
-constexpr int kGameStateInGame = 9;
-
 float SecondsSinceLastFrame(Session& session) {
   LARGE_INTEGER now = {};
   LARGE_INTEGER frequency = {};
@@ -75,13 +73,12 @@ void MultiverseGameplayStop(void* state, KeptRows* kept) {
 
 void MultiverseGameplayFrame(void* state) {
   using multiverse::portals::Device;
-  using multiverse::portals::kGameStateInGame;
   Session& session = StateOf(state);
   const float seconds = multiverse::portals::SecondsSinceLastFrame(session);
   const bool is_outside_game =
-      Device() == nullptr ||
-      *multiverse::core::FromAddress<const int*>(
-          multiverse::sa::address::kGameState) != kGameStateInGame;
+      Device() == nullptr || *multiverse::core::FromAddress<const int*>(
+                                 multiverse::sa::address::kGameState) !=
+                                 multiverse::sa::address::kGameStateInGame;
   if (is_outside_game) {
     return;
   }
