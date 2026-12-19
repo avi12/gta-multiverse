@@ -1,0 +1,31 @@
+# gta-multiverse
+
+Portals inside GTA San Andreas into Vice City and GTA III.
+
+## Agent-oriented codebase
+
+The codebase is maintained by agents. Keep it so that one with no prior context
+can find, change and verify anything, and check that each change leaves it so.
+
+- **Findable:** every directory holds one concern, and every file opens with a
+  comment saying what it is for. At most 8-10 files per directory and 400 lines
+  per file.
+- **Mapped:** a directory with its own contracts or traps has a short `CLAUDE.md`
+  saying what lives there, what must stay true and how to verify it.
+- **One source of truth:** contracts, addresses and constants live in one place
+  that the rest reads. Keep docs beside what they describe, and update them in
+  the same commit.
+- **Verifiable without a person:** every behaviour can be built, linted and
+  exercised by a command that exits non-zero on failure and opens nothing on
+  screen. Add the command with the behaviour.
+- **Readable failures:** log what failed, with which input, to a file an agent
+  can read. Never leave a dialog waiting.
+- **No hidden steps:** anything done by hand or with a scratch script becomes a
+  script in `tools/`.
+
+## Rules
+
+- The repository holds our code and our patches, never a game's files or
+  decompiled source. Never push.
+- C++ follows the Google C++ Style Guide: `bun run lint`.
+- Changes hot swap into the running game where possible.
