@@ -264,6 +264,32 @@ void GuestWorld::PlacePlayer(const multiverse::PlayerState& player) {
   }
 }
 
+GuestWorld::Live GuestWorld::Detach() {
+  const Live live = {exports_,  module_,     device_, target_, depth_,
+                     pictures_, host_state_, width_,  height_, is_running_};
+  module_ = nullptr;
+  target_ = nullptr;
+  depth_ = nullptr;
+  pictures_ = {};
+  picture_views_ = {};
+  host_state_ = nullptr;
+  is_running_ = false;
+  return live;
+}
+
+void GuestWorld::Adopt(const Live& live) {
+  exports_ = live.exports;
+  module_ = live.module;
+  device_ = live.device;
+  target_ = live.target;
+  depth_ = live.depth;
+  pictures_ = live.pictures;
+  host_state_ = live.host_state;
+  width_ = live.width;
+  height_ = live.height;
+  is_running_ = live.is_running;
+}
+
 bool GuestWorld::IsReady(multiverse::PlayerState* player) const {
   return is_running_ && exports_.is_ready(player);
 }

@@ -33,6 +33,32 @@ class GuestWorld {
   GuestWorld& operator=(GuestWorld&&) = delete;
   ~GuestWorld() = default;
 
+  struct Exports {
+    decltype(&::MultiverseEngineInit) init;
+    decltype(&::MultiverseEngineStep) step;
+    decltype(&::MultiverseEngineIsReady) is_ready;
+    decltype(&::MultiverseEnginePlacePlayer) place_player;
+    decltype(&::MultiverseEngineShutdown) shutdown;
+  };
+
+  // Everything a running guest consists of, so another DLL can carry it on.
+  struct Live {
+    Exports exports;
+    HMODULE module;
+    IDirect3DDevice9* device;
+    IDirect3DTexture9* target;
+    IDirect3DSurface9* depth;
+    std::array<IDirect3DTexture9*, multiverse::kMaxDoors> pictures;
+    IDirect3DStateBlock9* host_state;
+    UINT width;
+    UINT height;
+    bool is_running;
+  };
+
+  // Gives up the guest without shutting it down, and takes one up.
+  Live Detach();
+  void Adopt(const Live& live);
+
   // Boots the guest with a target the size of the current render target.
   // Blocks while the world loads. Returns false and logs why on failure.
   bool Start(const GuestPaths& paths, HWND window, IDirect3DDevice9* device);
@@ -67,14 +93,6 @@ class GuestWorld {
   }
 
  private:
-  struct Exports {
-    decltype(&::MultiverseEngineInit) init;
-    decltype(&::MultiverseEngineStep) step;
-    decltype(&::MultiverseEngineIsReady) is_ready;
-    decltype(&::MultiverseEnginePlacePlayer) place_player;
-    decltype(&::MultiverseEngineShutdown) shutdown;
-  };
-
   bool LoadEngine(const std::filesystem::path& engine);
   bool CreateResources();
   void CopyPicture(std::size_t slot, IDirect3DSurface9* source,

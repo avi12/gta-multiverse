@@ -29,6 +29,7 @@ can find, change and verify anything, and check that each change leaves it so.
   decompiled source. Never push.
 - C++ follows the Google C++ Style Guide: `bun run lint`.
 - Hot swap: all portal state lives in `multiverse_gameplay.dll`; engines and
-  gameplay reload in the running game. Only `multiverse_portals.asi` and
+  gameplay reload in the running game, and a gameplay swap hands the running
+  guests over, leaving their place and settings alone. Only `multiverse_portals.asi` and
   `gameplay_api.h` need a restart, so keep them small. Never close a running
   game to apply a change that can swap.

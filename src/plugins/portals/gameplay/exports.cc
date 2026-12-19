@@ -10,6 +10,7 @@
 #include "core/files/log.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/frames.h"
+#include "plugins/portals/gameplay/handover.h"
 #include "plugins/portals/gameplay_api.h"
 #include "plugins/portals/session.h"
 #include "sa/addresses.h"
@@ -59,12 +60,13 @@ void* MultiverseGameplayStart(const GuestConfig* guests,
     session->worlds.push_back(std::move(world));
   }
   multiverse::portals::RestoreRows(*session, *kept);
+  multiverse::portals::TakeOver(*session, multiverse::portals::GameWindow());
   return session.release();
 }
 
 void MultiverseGameplayStop(void* state, KeptRows* kept) {
   const std::unique_ptr<Session> session(&StateOf(state));
-  multiverse::portals::Close(*session);
+  multiverse::portals::HandOver(*session, multiverse::portals::GameWindow());
   multiverse::portals::KeepRows(*session, *kept);
 }
 

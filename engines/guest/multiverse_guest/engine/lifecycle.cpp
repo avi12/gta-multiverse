@@ -10,6 +10,9 @@
 #include "crossplatform.h"
 #include "platform.h"
 
+#include "Camera.h"
+#include "Frontend.h"
+
 #include <d3d9.h>
 
 #include <cstring>
@@ -82,6 +85,10 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineInit(
     Log("Init: boot failed in %s", state.game_directory);
     return false;
   }
+  // Setting up a game resets the camera's own settings, the mouse sensitivity
+  // among them, so the saved ones are read once more.
+  FrontEndMenuManager.LoadSettings();
+  Log("Init: mouse sensitivity %f", TheCamera.m_fMouseAccelHorzntl);
   state.audio_context = alcGetCurrentContext();
   state.intro.Reset();
   state.is_running = true;

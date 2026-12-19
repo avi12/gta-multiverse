@@ -313,16 +313,6 @@ void PlayInGuest(Session& session, World& current, float seconds) {
 
 }  // namespace
 
-void Close(Session& session) {
-  const bool is_away = session.inside != kHostPlace;
-  if (is_away) {
-    Abandon(session);
-  }
-  for (const auto& world : session.worlds) {
-    world->guest.Stop();
-  }
-}
-
 static_assert(kKeptRows == kMaxPlaces);
 
 void KeepRows(const Session& session, KeptRows& kept) {

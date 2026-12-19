@@ -39,7 +39,7 @@ extern "C" {
 __declspec(dllexport) void* MultiverseGameplayStart(
     const multiverse::portals::GuestConfig* guests, std::size_t guest_count,
     const multiverse::portals::KeptRows* kept, const wchar_t* log);
-// Brings the player home, shuts the guests down and frees the state. `kept`
+// Hands the running guests to the next DLL and frees the state. `kept`
 // receives the rows. Between frames.
 __declspec(dllexport) void MultiverseGameplayStop(
     void* state, multiverse::portals::KeptRows* kept);
