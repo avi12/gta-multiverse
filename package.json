@@ -1,0 +1,18 @@
+{
+  "name": "gta-multiverse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "bun tools/lint/lint.ts",
+    "lint:fix": "bun tools/lint/lint.ts --fix",
+    "lint:config": "avi12-lint cpp-config",
+    "hooks:install": "git config core.hooksPath .githooks"
+  },
+  "trustedDependencies": [
+    "@ast-grep/cli"
+  ],
+  "devDependencies": {
+    "@ast-grep/cli": "^0.51.4",
+    "lint-config": "github:avi12/lint-config#v0.16.0"
+  }
+}

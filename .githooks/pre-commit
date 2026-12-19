@@ -1,0 +1,3 @@
+#!/bin/sh
+# Gate commits on the staged files. Enable with: bun run hooks:install
+exec bun run lint --staged

@@ -1,6 +1,6 @@
 ---
-Language: Cpp
-BasedOnStyle: Google
+# The guest sources compile inside the re3/reVC trees as C++11, and their
+# engine headers only work in the written order.
+BasedOnStyle: InheritParentConfig
 Standard: c++11
 SortIncludes: Never
-...

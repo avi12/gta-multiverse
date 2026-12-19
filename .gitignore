@@ -3,3 +3,5 @@
 .vs/
 *.user
 /engines/checkout/
+/node_modules/
+/.verify/

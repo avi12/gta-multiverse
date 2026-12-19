@@ -43,6 +43,12 @@ target_link_libraries(multiverse_portal PUBLIC multiverse_core d3d9)
 add_executable(portal_preview tools/portal_preview/portal_preview.cc)
 target_link_libraries(portal_preview PRIVATE multiverse_portal)
 
+# The off-process driver for in-game tests. tools/test_host/build.cmd builds it
+# on demand; the target keeps it in the compile database that lint reads.
+add_executable(test_host EXCLUDE_FROM_ALL tools/test_host/test_host.cc)
+target_include_directories(test_host PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(test_host PRIVATE d3d9 dbghelp)
+
 # San Andreas 1.0 US engine integration.
 add_library(multiverse_sa STATIC
   src/sa/boot_flow.cc

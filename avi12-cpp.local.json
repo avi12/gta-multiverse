@@ -1,0 +1,90 @@
+{
+  "sources": {
+    "include": [
+      "^src/",
+      "^tools/",
+      "^engines/guest/"
+    ]
+  },
+  "database": {
+    "path": ".verify/compile_commands.json",
+    "externalIncludes": "third_party|checkout"
+  },
+  "format": {
+    "SortIncludes": null
+  },
+  "tidy": {
+    "headerFilterRegex": "(src|tools|engines[/\\\\]guest)[/\\\\].*\\.h$",
+    "ignoredPaths": {
+      "engines[/\\\\]checkout[/\\\\]": "fetched engine sources, which have a src folder of their own",
+      "third_party[/\\\\]": "vendored code"
+    },
+    "options": {
+      "readability-identifier-naming.VariableCase": "lower_case",
+      "readability-identifier-naming.ParameterCase": "lower_case",
+      "readability-identifier-naming.MemberCase": "lower_case",
+      "readability-identifier-naming.PrivateMemberCase": "lower_case",
+      "readability-identifier-naming.ProtectedMemberCase": "lower_case",
+      "readability-identifier-naming.GlobalVariableCase": "lower_case",
+      "readability-identifier-naming.GlobalVariablePrefix": "",
+      "readability-identifier-naming.StaticVariableCase": "lower_case",
+      "readability-identifier-naming.StaticVariablePrefix": ""
+    },
+    "optionReasons": {
+      "readability-identifier-naming.VariableCase": "Google C++ Style names variables snake_case",
+      "readability-identifier-naming.ParameterCase": "Google C++ Style names parameters snake_case",
+      "readability-identifier-naming.MemberCase": "Google C++ Style names data members snake_case",
+      "readability-identifier-naming.PrivateMemberCase": "Google C++ Style names data members snake_case_",
+      "readability-identifier-naming.ProtectedMemberCase": "Google C++ Style names data members snake_case_",
+      "readability-identifier-naming.GlobalVariableCase": "Google C++ Style names variables snake_case",
+      "readability-identifier-naming.GlobalVariablePrefix": "Google C++ Style asks for no prefix on a global",
+      "readability-identifier-naming.StaticVariableCase": "Google C++ Style names variables snake_case",
+      "readability-identifier-naming.StaticVariablePrefix": "Google C++ Style asks for no prefix on a static"
+    },
+    "directories": {
+      "src/core": {
+        "disable": {
+          "cert-dcl50-cpp": "the engine and plugin logs are printf-style variadics on purpose",
+          "modernize-avoid-variadic-functions": "the engine and plugin logs are printf-style variadics on purpose"
+        }
+      },
+      "src/sa": {
+        "disable": {
+          "clang-analyzer-core.FixedAddressDereference": "game globals live at fixed addresses of the San Andreas 1.0 US executable",
+          "cppcoreguidelines-avoid-non-const-global-variables": "a game detour has no context argument, so the original function and the hook state have static storage"
+        },
+        "options": {
+          "readability-function-size.ParameterThreshold": "7"
+        },
+        "optionReasons": {
+          "readability-function-size.ParameterThreshold": "a detour mirrors the Win32 function it replaces, and SetWindowPos takes seven parameters"
+        }
+      },
+      "src/plugins": {
+        "disable": {
+          "clang-analyzer-core.FixedAddressDereference": "game globals live at fixed addresses of the San Andreas 1.0 US executable"
+        }
+      },
+      "src/portal": {
+        "disable": {
+          "clang-analyzer-optin.core.EnumCastOutOfRange": "the SDK defines D3DTS_WORLD as 256, outside D3DTRANSFORMSTATETYPE"
+        }
+      },
+      "engines/guest": {
+        "disable": {
+          "cert-dcl50-cpp": "the engine and plugin logs are printf-style variadics on purpose",
+          "modernize-avoid-variadic-functions": "the engine and plugin logs are printf-style variadics on purpose",
+          "cppcoreguidelines-avoid-non-const-global-variables": "gMultiverseStepMs is a global the engine patches define, and the guest sets it"
+        },
+        "options": {
+          "readability-identifier-naming.FunctionIgnoredRegexp": "^(setExternalDevice|setExternalTarget|resyncExternalDevice|releaseExternalVideoMemory|restoreExternalVideoMemory|_InputTranslateKey)$",
+          "readability-identifier-naming.GlobalVariableIgnoredRegexp": "^(__.*|gMultiverseStepMs)$"
+        },
+        "optionReasons": {
+          "readability-identifier-naming.FunctionIgnoredRegexp": "declarations of librw and engine functions keep their upstream names",
+          "readability-identifier-naming.GlobalVariableIgnoredRegexp": "the engine patches spell this global the engines' way"
+        }
+      }
+    }
+  }
+}
