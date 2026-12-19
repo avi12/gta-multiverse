@@ -83,7 +83,7 @@ index 6d30a65..14f7508 100644
 +#endif
  	NUMCUTSCENEOBJECTS = 50,	// not a pool in VC
 diff --git a/src/core/main.cpp b/src/core/main.cpp
-index a38fe72..3eb904a 100644
+index a38fe72..6df1824 100644
 --- a/src/core/main.cpp
 +++ b/src/core/main.cpp
 @@ -83,3 +83,3 @@ GlobalScene Scene;
@@ -91,6 +91,53 @@ index a38fe72..3eb904a 100644
 -uint8 work_buff[55000];
 +uint8 work_buff[WORK_BUFF_SIZE];
  char gString[256];
+@@ -1513,2 +1513,11 @@ Render2dStuffAfterFade(void)
+ 
++#ifdef MULTIVERSE_GUEST
++// True while the host looks in through a portal: the world only, without
++// HUD, cutscene borders, motion blur or fades.
++bool MultiverseGuestIsPortalView(void);
++#define PORTAL_VIEW MultiverseGuestIsPortalView()
++#else
++#define PORTAL_VIEW false
++#endif
++
+ void
+@@ -1553,3 +1562,3 @@ Idle(void *arg)
+ 
+-	if(!FrontEndMenuManager.m_bMenuActive && TheCamera.GetScreenFadeStatus() != FADE_2)
++	if(!FrontEndMenuManager.m_bMenuActive && (TheCamera.GetScreenFadeStatus() != FADE_2 || PORTAL_VIEW))
+ 	{
+@@ -1626,3 +1635,4 @@ Idle(void *arg)
+ 		tbStartTimer(0, "RenderMotionBlur");
+-		TheCamera.RenderMotionBlur();
++		if(!PORTAL_VIEW)
++			TheCamera.RenderMotionBlur();
+ 		tbEndTimer("RenderMotionBlur");
+@@ -1630,3 +1640,4 @@ Idle(void *arg)
+ 		tbStartTimer(0, "Render2dStuff");
+-		Render2dStuff();
++		if(!PORTAL_VIEW)
++			Render2dStuff();
+ 		tbEndTimer("Render2dStuff");
+@@ -1646,3 +1657,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "RenderMenus");
+-	RenderMenus();
++	if(!PORTAL_VIEW)
++		RenderMenus();
+ 	tbEndTimer("RenderMenus");
+@@ -1655,3 +1667,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "DoFade");
+-	DoFade();
++	if(!PORTAL_VIEW)
++		DoFade();
+ 	tbEndTimer("DoFade");
+@@ -1659,3 +1672,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "Render2dStuff-Fade");
+-	Render2dStuffAfterFade();
++	if(!PORTAL_VIEW)
++		Render2dStuffAfterFade();
+ 	tbEndTimer("Render2dStuff-Fade");
 diff --git a/src/core/main.h b/src/core/main.h
 index 803afb1..75b2aaa 100644
 --- a/src/core/main.h

@@ -27,7 +27,7 @@ struct IDirect3DTexture9;
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 1;
+constexpr uint32_t kEngineApiVersion = 2;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -76,12 +76,18 @@ struct InitParams {
 };
 
 struct StepParams {
-  float dt_seconds;  // Host clock step; guests run no frame limiter.
+  float dt_seconds;           // Host clock step; guests run no frame limiter.
   IDirect3DTexture9* target;  // Same objects as InitParams.
   IDirect3DSurface9* depth;
   const InputFrame* input;
   const CameraOverride* camera;
   float audio_gain;  // 0..1, set from the distance to the portal.
+};
+
+// Where the guest's player stands, in the guest world's coordinates.
+struct PlayerState {
+  float position[3];
+  float heading;  // Radians; 0 faces north, counter-clockwise.
 };
 
 }  // namespace multiverse
@@ -96,6 +102,12 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
 // the host saves and restores around the call.
 MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
     const multiverse::StepParams* params);
+
+// After Init a guest plays through its opening cutscenes by itself, skipping
+// each one, while the host keeps calling Step. Returns true once the player
+// is free to move; `player` (optional) then receives where they stand.
+MULTIVERSE_ENGINE_API bool MultiverseEngine_IsReady(
+    multiverse::PlayerState* player);
 
 // Called before and after the host resets the device.
 MULTIVERSE_ENGINE_API void MultiverseEngine_OnLostDevice();

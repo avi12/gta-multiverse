@@ -1,0 +1,61 @@
+// Copyright 2026 gta-multiverse authors.
+
+#ifdef MULTIVERSE_GUEST
+
+#include "multiverse_guest/intro_skip.h"
+
+#define WITHWINDOWS
+#include "common.h"
+#include "crossplatform.h"
+
+#include <cstring>
+
+#include "Camera.h"
+#include "CutsceneMgr.h"
+#include "Pad.h"
+#include "PlayerPed.h"
+#include "World.h"
+
+namespace multiverse_guest {
+namespace {
+
+// Enter is held for the first half of each period, so it is "just pressed"
+// once per period.
+constexpr int kTapPeriodFrames = 8;
+// The script hands over control for a moment between cutscenes; only a
+// longer stretch counts as the end of the intro.
+constexpr int kFreeFramesNeeded = 60;
+
+bool PlayerIsFree() {
+  return FindPlayerPed() != nullptr && !CCutsceneMgr::IsRunning() &&
+         !CCutsceneMgr::IsCutsceneProcessing() && !TheCamera.m_WideScreenOn &&
+         CPad::GetPad(0)->DisablePlayerControls == PLAYERCONTROL_ENABLED &&
+         TheCamera.GetScreenFadeStatus() == FADE_0;
+}
+
+}  // namespace
+
+void IntroSkip::Reset() {
+  std::memset(&input_, 0, sizeof(input_));
+  input_.has_focus = 1;
+  frame_ = 0;
+  free_frames_ = 0;
+  finished_ = false;
+}
+
+const multiverse::InputFrame* IntroSkip::NextInput() {
+  if (finished_) return nullptr;
+  free_frames_ = PlayerIsFree() ? free_frames_ + 1 : 0;
+  if (free_frames_ >= kFreeFramesNeeded) {
+    finished_ = true;
+    return nullptr;
+  }
+  input_.key_down[VK_RETURN] =
+      free_frames_ == 0 && frame_ % kTapPeriodFrames < kTapPeriodFrames / 2;
+  ++frame_;
+  return &input_;
+}
+
+}  // namespace multiverse_guest
+
+#endif  // MULTIVERSE_GUEST

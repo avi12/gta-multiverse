@@ -1,5 +1,5 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index c81873f..6a28519 100644
+index c81873f..a0c385a 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -22,5 +22,19 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
@@ -11,7 +11,7 @@ index c81873f..6a28519 100644
 +set(MULTIVERSE_DIR "${PROJECT_SOURCE_DIR}/../../.." CACHE PATH "gta-multiverse repository")
 +
 +if(${PROJECT}_MULTIVERSE_GUEST)
-+    file(GLOB MULTIVERSE_GUEST_SOURCES "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
++    file(GLOB MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
 +    add_library(${EXECUTABLE} SHARED
 +        ${${PROJECT}_SOURCES}
 +        ${MULTIVERSE_GUEST_SOURCES}
@@ -124,6 +124,57 @@ index ed5580f..f69140b 100644
 +	else
 +#endif
  #ifdef _WIN32
+diff --git a/src/core/main.cpp b/src/core/main.cpp
+index 7d59307..3cf7aba 100644
+--- a/src/core/main.cpp
++++ b/src/core/main.cpp
+@@ -1549,2 +1549,11 @@ Render2dStuffAfterFade(void)
+ 
++#ifdef MULTIVERSE_GUEST
++// True while the host looks in through a portal: the world only, without
++// HUD, cutscene borders, motion blur or fades.
++bool MultiverseGuestIsPortalView(void);
++#define PORTAL_VIEW MultiverseGuestIsPortalView()
++#else
++#define PORTAL_VIEW false
++#endif
++
+ void
+@@ -1621,3 +1630,3 @@ Idle(void *arg)
+ 	if((!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bRenderGameInMenu) &&
+-	   TheCamera.GetScreenFadeStatus() != FADE_2)
++	   (TheCamera.GetScreenFadeStatus() != FADE_2 || PORTAL_VIEW))
+ 	{
+@@ -1695,3 +1704,4 @@ Idle(void *arg)
+ 		tbStartTimer(0, "RenderMotionBlur");
+-		TheCamera.RenderMotionBlur();
++		if(!PORTAL_VIEW)
++			TheCamera.RenderMotionBlur();
+ 		tbEndTimer("RenderMotionBlur");
+@@ -1699,3 +1709,4 @@ Idle(void *arg)
+ 		tbStartTimer(0, "Render2dStuff");
+-		Render2dStuff();
++		if(!PORTAL_VIEW)
++			Render2dStuff();
+ 		tbEndTimer("Render2dStuff");
+@@ -1718,3 +1729,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "RenderMenus");
+-	RenderMenus();
++	if(!PORTAL_VIEW)
++		RenderMenus();
+ 	tbEndTimer("RenderMenus");
+@@ -1727,3 +1739,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "DoFade");
+-	DoFade();
++	if(!PORTAL_VIEW)
++		DoFade();
+ 	tbEndTimer("DoFade");
+@@ -1731,3 +1744,4 @@ Idle(void *arg)
+ 	tbStartTimer(0, "Render2dStuff-Fade");
+-	Render2dStuffAfterFade();
++	if(!PORTAL_VIEW)
++		Render2dStuffAfterFade();
+ 	tbEndTimer("Render2dStuff-Fade");
 diff --git a/src/core/re3.cpp b/src/core/re3.cpp
 index f27f10f..83a9f3b 100644
 --- a/src/core/re3.cpp

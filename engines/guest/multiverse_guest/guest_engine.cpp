@@ -20,9 +20,11 @@
 #include "DMAudio.h"
 #include "Draw.h"
 #include "Frontend.h"
+#include "World.h"
 #include "engine_api/engine_api.h"
 #include "multiverse_guest/guest_boot.h"
 #include "multiverse_guest/guest_input.h"
+#include "multiverse_guest/intro_skip.h"
 #include "multiverse_guest/scoped_directory.h"
 
 namespace rw {
@@ -44,6 +46,8 @@ namespace {
 constexpr float kMillisecondsPerSecond = 1000.0f;
 // Longest step the guest simulates, so a host hitch can't explode physics.
 constexpr float kMaxStepMs = 100.0f;
+// The intro runs unseen, so it may run faster than the host's clock.
+constexpr float kIntroStepMs = 50.0f;
 
 struct EngineState {
   bool running;
@@ -55,6 +59,7 @@ struct EngineState {
   uint32_t height;
   multiverse::CameraOverride camera;
   float audio_gain;
+  IntroSkip intro;
 };
 
 EngineState& State() {
@@ -104,6 +109,11 @@ void BindTarget() {
 
 }  // namespace
 }  // namespace multiverse_guest
+
+// Read by Idle() to draw only the world.
+bool MultiverseGuestIsPortalView(void) {
+  return multiverse_guest::State().camera.enabled != 0;
+}
 
 // Called by CCamera::Process after it has placed the camera.
 bool MultiverseGuestOverrideCamera(CMatrix& matrix) {
@@ -157,6 +167,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
     Log("Init: boot failed in %s", state.game_dir);
     return false;
   }
+  state.intro.Reset();
   state.running = true;
   Log("Init: running %ux%u from %s", state.width, state.height, state.game_dir);
   return true;
@@ -173,6 +184,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
   if (step_ms > multiverse_guest::kMaxStepMs) {
     step_ms = multiverse_guest::kMaxStepMs;
   }
+  if (!state.intro.finished()) step_ms = multiverse_guest::kIntroStepMs;
   gMultiverseStepMs = step_ms;
 
   if (params->camera != nullptr) {
@@ -180,12 +192,34 @@ MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
   } else {
     state.camera.enabled = 0;
   }
-  multiverse_guest::ApplyInputFrame(params->input);
+  const bool was_in_intro = !state.intro.finished();
+  const multiverse::InputFrame* intro_input = state.intro.NextInput();
+  multiverse_guest::ApplyInputFrame(intro_input != nullptr ? intro_input
+                                                           : params->input);
+  if (was_in_intro && state.intro.finished()) {
+    const CVector at = FindPlayerCoors();
+    multiverse_guest::Log("Intro: done, player at %.2f %.2f %.2f heading %.3f",
+                          at.x, at.y, at.z, FindPlayerHeading());
+  }
   multiverse_guest::ApplyAudioGain(params->audio_gain);
 
   multiverse_guest::BindTarget();
   rw::d3d::resyncExternalDevice();
   MultiverseGuestFrame();
+  return true;
+}
+
+MULTIVERSE_ENGINE_API bool MultiverseEngine_IsReady(
+    multiverse::PlayerState* player) {
+  const multiverse_guest::EngineState& state = multiverse_guest::State();
+  if (!state.running || !state.intro.finished()) return false;
+  if (player != nullptr) {
+    const CVector at = FindPlayerCoors();
+    player->position[0] = at.x;
+    player->position[1] = at.y;
+    player->position[2] = at.z;
+    player->heading = FindPlayerHeading();
+  }
   return true;
 }
 
