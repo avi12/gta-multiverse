@@ -12,6 +12,8 @@ call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
 if not exist "%R%\build\gta5" mkdir "%R%\build\gta5"
 cl /nologo /LD /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /D_CRT_SECURE_NO_WARNINGS /I "%R%\src" ^
   /external:W0 /external:I "%R%\build\scripthookv\sdk\inc" ^
-  "%R%\src\plugins\gta5\probe.cc" "%R%\src\core\files\log.cc" ^
+  "%R%\src\plugins\gta5\probe.cc" "%R%\src\plugins\gta5\camera_math.cc" ^
+  "%R%\src\plugins\gta5\pose_feed.cc" "%R%\src\plugins\gta5\scripted_camera.cc" ^
+  "%R%\src\bridge\channel.cc" "%R%\src\bridge\shared_region.cc" "%R%\src\core\files\log.cc" ^
   /Fo"%R%\build\gta5\\" /Fe"%R%\build\gta5\multiverse_gta5.asi" ^
   /link "%R%\build\scripthookv\sdk\lib\ScriptHookV.lib" user32.lib
