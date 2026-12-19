@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
+# Patches must keep the exact line endings of the files they change.
+*.patch -text

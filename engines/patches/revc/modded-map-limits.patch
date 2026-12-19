@@ -1,0 +1,108 @@
+diff --git a/src/core/World.h b/src/core/World.h
+index 81eb5d4..33dcf24 100644
+--- a/src/core/World.h
++++ b/src/core/World.h
+@@ -129,4 +129,12 @@ public:
+ 	static float GetSectorY(float f) { return ((f - WORLD_MIN_Y)/SECTOR_SIZE_Y); }
++#ifdef MULTIVERSE_GUEST
++	// Modded maps have objects that reach past the world edge. Clamping here
++	// keeps Add, Remove and every sector scan agreeing on the edge sector.
++	static int ClampSectorIndex(int i, int count) { return i < 0 ? 0 : i >= count ? count - 1 : i; }
++	static int GetSectorIndexX(float f) { return ClampSectorIndex((int)GetSectorX(f), NUMSECTORS_X); }
++	static int GetSectorIndexY(float f) { return ClampSectorIndex((int)GetSectorY(f), NUMSECTORS_Y); }
++#else
+ 	static int GetSectorIndexX(float f) { return (int)GetSectorX(f); }
+ 	static int GetSectorIndexY(float f) { return (int)GetSectorY(f); }
++#endif
+ 	static float GetWorldX(int x) { return x*SECTOR_SIZE_X + WORLD_MIN_X; }
+diff --git a/src/core/config.h b/src/core/config.h
+index 6d30a65..14f7508 100644
+--- a/src/core/config.h
++++ b/src/core/config.h
+@@ -13,4 +13,12 @@ enum Config {
+ 	MODELINFOSIZE = 6500,	// 4900 on PS2
++#ifdef MULTIVERSE_GUEST
++	TXDSTORESIZE = 2000,	// room for modded maps
++#else
+ 	TXDSTORESIZE = 1385,
++#endif
++#ifdef MULTIVERSE_GUEST
++	COLSTORESIZE = 64,	// room for modded maps
++#else
+ 	COLSTORESIZE = 31,
++#endif
+ 	EXTRADIRSIZE = 256,
+@@ -18,4 +26,12 @@ enum Config {
+ 
++#ifdef MULTIVERSE_GUEST
++	SIMPLEMODELSIZE = 6000,	// room for modded maps
++#else
+ 	SIMPLEMODELSIZE = 3885,
++#endif
++#ifdef MULTIVERSE_GUEST
++	TIMEMODELSIZE = 800,	// room for modded maps
++#else
+ 	TIMEMODELSIZE = 385,
++#endif
+ 	CLUMPMODELSIZE = 5,
+@@ -24,3 +40,7 @@ enum Config {
+ 	VEHICLEMODELSIZE = 110,
++#ifdef MULTIVERSE_GUEST
++	TWODFXSIZE = 2000,	// room for modded maps
++#else
+ 	TWODFXSIZE = 1210,
++#endif
+ 
+@@ -31,3 +51,7 @@ enum Config {
+ 	// Pool sizes
++#ifdef MULTIVERSE_GUEST
++	NUMPTRNODES = 120000,	// room for modded maps
++#else
+ 	NUMPTRNODES = 50000,
++#endif
+ 	NUMENTRYINFOS = 3200,
+@@ -35,8 +59,20 @@ enum Config {
+ 	NUMVEHICLES = 110,
++#ifdef MULTIVERSE_GUEST
++	NUMBUILDINGS = 14000,	// room for modded maps
++#else
+ 	NUMBUILDINGS = 7000,
++#endif
+ 	NUMTREADABLES = 1,
+ 	NUMOBJECTS = 460,
++#ifdef MULTIVERSE_GUEST
++	NUMDUMMIES = 5000,	// room for modded maps
++#else
+ 	NUMDUMMIES = 2340,
++#endif
+ 	NUMAUDIOSCRIPTOBJECTS = 192,
++#ifdef MULTIVERSE_GUEST
++	NUMCOLMODELS = 8000,	// room for modded maps
++#else
+ 	NUMCOLMODELS = 4400,
++#endif
+ 	NUMCUTSCENEOBJECTS = 50,	// not a pool in VC
+diff --git a/src/core/main.cpp b/src/core/main.cpp
+index a38fe72..3eb904a 100644
+--- a/src/core/main.cpp
++++ b/src/core/main.cpp
+@@ -83,3 +83,3 @@ GlobalScene Scene;
+ 
+-uint8 work_buff[55000];
++uint8 work_buff[WORK_BUFF_SIZE];
+ char gString[256];
+diff --git a/src/core/main.h b/src/core/main.h
+index 803afb1..75b2aaa 100644
+--- a/src/core/main.h
++++ b/src/core/main.h
+@@ -20,3 +20,9 @@ extern GlobalScene Scene;
+ 
+-extern uint8 work_buff[55000];
++#ifdef MULTIVERSE_GUEST
++// Holds a whole collision model while it loads; modded maps have 64 KB ones.
++#define WORK_BUFF_SIZE (256*1024)
++#else
++#define WORK_BUFF_SIZE 55000
++#endif
++extern uint8 work_buff[WORK_BUFF_SIZE];
+ extern char gString[256];

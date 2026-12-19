@@ -1,0 +1,170 @@
+diff --git a/vendor/librw/src/d3d/d3d.cpp b/vendor/librw/src/d3d/d3d.cpp
+index 55608a5..f491cbb 100644
+--- a/vendor/librw/src/d3d/d3d.cpp
++++ b/vendor/librw/src/d3d/d3d.cpp
+@@ -500,2 +500,7 @@ rasterCreateZbuffer(Raster *raster)
+ 	GetClientRect(d3d9Globals.window, &rect);
++	if(isExternalDevice()){
++		// The host's window is not ours; compare with the external target.
++		rect.right = d3d9Globals.present.BackBufferWidth;
++		rect.bottom = d3d9Globals.present.BackBufferHeight;
++	}
+ 	// This check is done by RW but it's rather strange...
+diff --git a/vendor/librw/src/d3d/d3ddevice.cpp b/vendor/librw/src/d3d/d3ddevice.cpp
+index 9b77623..3f6a87d 100644
+--- a/vendor/librw/src/d3d/d3ddevice.cpp
++++ b/vendor/librw/src/d3d/d3ddevice.cpp
+@@ -25,2 +25,6 @@ D3d9Globals d3d9Globals;
+ 
++static bool externalMode;
++static IDirect3D9 *externalD3d9;
++static IDirect3DDevice9 *externalDevice;
++
+ // Keep track of rasters exclusively in video memory
+@@ -1301,2 +1305,57 @@ restoreVideoMemory(void)
+ 
++void
++setExternalDevice(IDirect3D9 *d3d9, IDirect3DDevice9 *device)
++{
++	externalMode = device != nil;
++	externalD3d9 = d3d9;
++	externalDevice = device;
++}
++
++bool
++isExternalDevice(void)
++{
++	return externalMode;
++}
++
++void
++setExternalTarget(IDirect3DSurface9 *color, IDirect3DSurface9 *depth, uint32 width, uint32 height)
++{
++	d3d9Globals.defaultRenderTarget = color;
++	d3d9Globals.defaultDepthSurf = depth;
++	d3d9Globals.present.BackBufferWidth = width;
++	d3d9Globals.present.BackBufferHeight = height;
++}
++
++// The host draws with the same device between our frames, so the device no
++// longer matches our caches: rebind our surfaces and push every cached state.
++void
++resyncExternalDevice(void)
++{
++	int32 i;
++	d3ddevice->SetRenderTarget(0, d3d9Globals.defaultRenderTarget);
++	for(i = 1; i < MAXNUMRENDERTARGETS; i++){
++		d3ddevice->SetRenderTarget(i, nil);
++		deviceCache.renderTargets[i] = nil;
++	}
++	deviceCache.renderTargets[0] = d3d9Globals.defaultRenderTarget;
++	d3ddevice->SetDepthStencilSurface(d3d9Globals.defaultDepthSurf);
++	deviceCache.depthSurface = d3d9Globals.defaultDepthSurf;
++	restoreD3d9Device();
++}
++
++void
++releaseExternalVideoMemory(void)
++{
++	releaseVideoMemory();
++}
++
++void
++restoreExternalVideoMemory(void)
++{
++	recreateDynamicIBs();
++	recreateDynamicVBs();
++	recreateVidmemRasters();
++	resyncExternalDevice();
++}
++
+ static void
+@@ -1317,3 +1376,3 @@ clearCamera(Camera *cam, RGBA *col, uint32 mode)
+ 	Raster *ras = cam->frameBuffer;
+-	if(!icon &&
++	if(!externalMode && !icon &&
+ 	   (r.right != d3d9Globals.present.BackBufferWidth || r.bottom != d3d9Globals.present.BackBufferHeight)){
+@@ -1336,2 +1395,4 @@ showRaster(Raster *raster, uint32 flag)
+ {
++	if(externalMode)
++		return;
+ 	UINT interval = flag & Raster::FLIPWAITVSYNCH ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
+@@ -1508,3 +1569,7 @@ openD3D(EngineOpenParams *params)
+ 
+-	d3d9Globals.d3d9 = Direct3DCreate9(D3D_SDK_VERSION);
++	if(externalMode){
++		d3d9Globals.d3d9 = externalD3d9;
++		d3d9Globals.d3d9->AddRef();
++	}else
++		d3d9Globals.d3d9 = Direct3DCreate9(D3D_SDK_VERSION);
+ 	if(d3d9Globals.d3d9 == nil){
+@@ -1535,3 +1600,3 @@ closeD3D(void)
+ 	ULONG ref = d3d9Globals.d3d9->Release();
+-	if(ref != 0)
++	if(ref != 0 && !externalMode)
+ 		printf("IDirect3D9_Release did not destroy\n");
+@@ -1545,2 +1610,23 @@ closeD3D(void)
+ 
++static int
++startExternalD3D(void)
++{
++	d3d9Globals.startMode = d3d9Globals.modes[d3d9Globals.currentMode];
++	memset(&d3d9Globals.present, 0, sizeof(d3d9Globals.present));
++	d3d9Globals.present.BackBufferFormat = D3DFMT_A8R8G8B8;
++	d3d9Globals.present.BackBufferCount = 1;
++	d3d9Globals.present.MultiSampleType = D3DMULTISAMPLE_NONE;
++	d3d9Globals.present.SwapEffect = D3DSWAPEFFECT_DISCARD;
++	d3d9Globals.present.hDeviceWindow = d3d9Globals.window;
++	d3d9Globals.present.Windowed = TRUE;
++	d3d9Globals.present.EnableAutoDepthStencil = TRUE;
++	d3d9Globals.present.AutoDepthStencilFormat = D3DFMT_D24S8;
++	d3d9Globals.present.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
++	// Width and height come from setExternalTarget().
++	assert(d3d::d3ddevice == nil);
++	externalDevice->AddRef();
++	d3d::d3ddevice = externalDevice;
++	return 1;
++}
++
+ static int
+@@ -1549,2 +1635,4 @@ startD3D(void)
+ 	HRESULT hr;
++	if(externalMode)
++		return startExternalD3D();
+ 	int vp;
+@@ -1626,2 +1714,9 @@ initD3D(void)
+ 	memset(&deviceCache, 0, sizeof(deviceCache));
++	if(externalMode){
++		// Surfaces were handed over by setExternalTarget(); bind them now.
++		d3ddevice->SetRenderTarget(0, d3d9Globals.defaultRenderTarget);
++		d3ddevice->SetDepthStencilSurface(d3d9Globals.defaultDepthSurf);
++		deviceCache.renderTargets[0] = d3d9Globals.defaultRenderTarget;
++		deviceCache.depthSurface = d3d9Globals.defaultDepthSurf;
++	}else{
+ 	d3ddevice->GetRenderTarget(0, &d3d9Globals.defaultRenderTarget);
+@@ -1632,2 +1727,3 @@ initD3D(void)
+ 	deviceCache.depthSurface = d3d9Globals.defaultDepthSurf;
++	}
+ 
+@@ -1888,3 +1984,3 @@ termD3D(void)
+ 	ULONG ref = d3d::d3ddevice->Release();
+-	if(ref != 0)
++	if(ref != 0 && !externalMode)
+ 		printf("IDirect3D9Device_Release did not destroy\n");
+diff --git a/vendor/librw/src/d3d/rwd3d.h b/vendor/librw/src/d3d/rwd3d.h
+index 4ce29be..d45da49 100644
+--- a/vendor/librw/src/d3d/rwd3d.h
++++ b/vendor/librw/src/d3d/rwd3d.h
+@@ -37,2 +37,12 @@ extern IDirect3DDevice9 *d3ddevice;
+ void setD3dMaterial(D3DMATERIAL9 *mat9);
++
++// External device mode: librw borrows a device created by a host process
++// (gta-multiverse) instead of creating one. It never resets or presents it,
++// and renders the default camera into a host-owned surface.
++void setExternalDevice(IDirect3D9 *d3d9, IDirect3DDevice9 *device);
++bool isExternalDevice(void);
++void setExternalTarget(IDirect3DSurface9 *color, IDirect3DSurface9 *depth, uint32 width, uint32 height);
++void resyncExternalDevice(void);
++void releaseExternalVideoMemory(void);
++void restoreExternalVideoMemory(void);
+ #endif
