@@ -14,13 +14,14 @@ namespace {
 constexpr std::uint8_t kCallOpcode = 0xE8;
 constexpr std::size_t kBranchSize = 5;
 
-}  // namespace
-
+// True when the bytes at `address` equal `expected`.
 bool BytesMatch(Address address, std::initializer_list<std::uint8_t> expected) {
   const injector::scoped_unprotect guard(address, expected.size());
   return std::memcmp(FromAddress<const void*>(address), expected.begin(),
                      expected.size()) == 0;
 }
+
+}  // namespace
 
 bool PatchBytes(const char* name, Address address,
                 std::initializer_list<std::uint8_t> expected,

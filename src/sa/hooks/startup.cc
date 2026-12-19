@@ -46,7 +46,6 @@ bool should_end_at_quit = false;
 // `mov eax, [0xC17054]` starts with these two bytes; they become a jump.
 constexpr std::uint8_t kMovEaxFromMemory = 0xA1;
 constexpr std::uint8_t kWindowHandleLowByte = 0x54;
-constexpr std::uint8_t kJmpShort = 0xEB;
 constexpr std::uint8_t kToNotRunning = 0x12;
 
 int WINAPI WinMainAfterPlugins(HINSTANCE instance, HINSTANCE previous,
@@ -78,9 +77,10 @@ bool HookSelectDeviceStart() {
 
 bool InstallCleanExit() {
   should_end_at_quit = true;
-  return core::PatchBytes(
-      "ignore a windowless copy", address::kRunningWithoutWindow,
-      {kMovEaxFromMemory, kWindowHandleLowByte}, {kJmpShort, kToNotRunning});
+  return core::PatchBytes("ignore a windowless copy",
+                          address::kRunningWithoutWindow,
+                          {kMovEaxFromMemory, kWindowHandleLowByte},
+                          {core::kJmpShort, kToNotRunning});
 }
 
 bool RunAfterPluginsLoaded(StartupCallback callback) {

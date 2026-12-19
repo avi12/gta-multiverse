@@ -12,8 +12,9 @@
 
 namespace multiverse::core {
 
-// True when the bytes at `address` equal `expected`.
-bool BytesMatch(Address address, std::initializer_list<std::uint8_t> expected);
+// The opcodes patches are commonly written with.
+inline constexpr std::uint8_t kNop = 0x90;
+inline constexpr std::uint8_t kJmpShort = 0xEB;
 
 // Overwrites the bytes at `address` with `replacement` when they currently
 // equal `expected` (same length). Returns whether the patch was applied.

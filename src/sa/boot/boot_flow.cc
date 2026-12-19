@@ -41,10 +41,10 @@ bool SkipMovies() {
 // Without the start-up request the menu never opens, so the state machine
 // goes from the front end straight to starting a new game.
 bool SkipMainMenu() {
-  constexpr std::uint8_t kNop = 0x90;
   return core::PatchBytes("skip main menu", address::kRequestStartUpFrontEnd,
                           kRequestStartUpInstruction,
-                          {kNop, kNop, kNop, kNop, kNop, kNop, kNop});
+                          {core::kNop, core::kNop, core::kNop, core::kNop,
+                           core::kNop, core::kNop, core::kNop});
 }
 
 }  // namespace multiverse::sa

@@ -15,8 +15,6 @@
 namespace multiverse::sa {
 namespace {
 
-constexpr std::uint8_t kNop = 0x90;
-constexpr std::uint8_t kJmpShort = 0xEB;
 constexpr std::uint8_t kJleShort = 0x7E;
 constexpr std::uint8_t kSingleAdapterSkip = 0x4C;
 constexpr std::uint32_t kNoVideoModeChosen = 0xFFFFFFFF;
@@ -30,10 +28,10 @@ constexpr std::size_t kVideoModeNameSize = 32;
 bool UseWindowedMode() {
   const bool has_adapter_patch = core::PatchBytes(
       "always use preset video mode", address::kSingleAdapterBranch,
-      {kJleShort, kSingleAdapterSkip}, {kNop, kNop});
+      {kJleShort, kSingleAdapterSkip}, {core::kNop, core::kNop});
   const bool has_dialog_patch =
       core::PatchBytes("no device dialog", address::kDeviceDialogBranch,
-                       {0x75, 0x19}, {kJmpShort, 0x19});
+                       {0x75, 0x19}, {core::kJmpShort, 0x19});
   const bool has_mode_patch =
       core::PatchDword("windowed video mode", address::kSelectedVideoMode,
                        kNoVideoModeChosen, kWindowedVideoMode);
@@ -45,7 +43,7 @@ bool UseWindowedMode() {
 bool UseSavedFullscreenMode() {
   return core::PatchBytes("single adapter path", address::kSingleAdapterBranch,
                           {kJleShort, kSingleAdapterSkip},
-                          {kJmpShort, kSingleAdapterSkip});
+                          {core::kJmpShort, kSingleAdapterSkip});
 }
 
 core::Address original_video_mode_list = 0;
@@ -107,7 +105,8 @@ bool KeepRunningUnfocused() {
       {0xA1, 0x1C, 0x62, 0x8D, 0x00, 0x85, 0xC0}, &IsGameForeground);
   const bool has_menu_patch = core::PatchBytes(
       "no pause menu on focus loss", address::kPauseMenuOnFocusLossCall,
-      {0xE8, 0xF8, 0x3B, 0xDF, 0xFF}, {kNop, kNop, kNop, kNop, kNop});
+      {0xE8, 0xF8, 0x3B, 0xDF, 0xFF},
+      {core::kNop, core::kNop, core::kNop, core::kNop, core::kNop});
   return has_input_hook && has_menu_patch;
 }
 
