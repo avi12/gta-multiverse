@@ -2,7 +2,8 @@
 # non-zero: an error dialog, a fault or failure in a log, a freeze (dumped to
 # %LOCALAPPDATA%\CrashDumps for the stacks) or the game ending.
 #
-# usage: pwsh -File tools\watch_game\watch_game.ps1 -Game <San Andreas folder>
+# usage: pwsh -File tools\watch_game\watch_game.ps1 -Game <game folder>
+# (San Andreas or GTA V Enhanced; start it once the game has a window)
 param([Parameter(Mandatory)][string]$Game)
 Add-Type @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -28,12 +29,16 @@ public static class Dialogs {
 }
 '@
 # Only the game in $Game: test copies run beside it.
-$process = Get-Process gta_sa -ErrorAction Stop |
-  Where-Object { $_.Path -eq (Join-Path $Game 'gta_sa.exe') } | Select-Object -First 1
+$names = 'gta_sa', 'GTA5_Enhanced'
+$process = Get-Process $names -ErrorAction Ignore |
+  Where-Object { $_.Path -and (Split-Path $_.Path) -eq $Game.TrimEnd('\') } | Select-Object -First 1
 if (-not $process) { throw "no game running from $Game" }
+$name = $process.ProcessName
+# San Andreas' plugins log under scripts\, GTA V's beside the game.
 $scripts = Join-Path $Game 'scripts'
+if (-not (Test-Path $scripts)) { $scripts = $Game }
 $bad = 'fault:|failed|cannot |unreadable'
-function Get-BadLines { Get-ChildItem $scripts -Filter 'multiverse_*.log' | Select-String -Pattern $bad | ForEach-Object { "$($_.Filename): $($_.Line)" } }
+function Get-BadLines { Get-ChildItem $scripts -Filter 'multiverse_*.log' | Select-String -Pattern $bad | Where-Object { $_.Line -notmatch 'log: cannot open' } | ForEach-Object { "$($_.Filename): $($_.Line)" } }
 $seen = @(Get-BadLines)
 # Checks in a row (3 s apart) without an answer that count as a freeze.
 $frozenAfter = 4
@@ -45,7 +50,7 @@ while ($true) {
   $process.Refresh()
   $silent = if ($process.HasExited -or $process.Responding) { 0 } else { $silent + 1 }
   if ($silent -eq $frozenAfter) {
-    $dump = Join-Path $env:LOCALAPPDATA "CrashDumps\gta_sa.hang.$($process.Id).dmp"
+    $dump = Join-Path $env:LOCALAPPDATA "CrashDumps\$name.hang.$($process.Id).dmp"
     New-Item -ItemType Directory -Force (Split-Path $dump) | Out-Null
     rundll32.exe "$env:SystemRoot\System32\comsvcs.dll,MiniDump" $process.Id $dump full | Out-Null
     "pid=$($process.Id) frozen, dump=$dump written=$(Test-Path $dump)"
