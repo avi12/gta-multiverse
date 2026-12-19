@@ -33,32 +33,27 @@ constexpr float kFullConeDegrees = 180.0f;
 constexpr float kMinimumDarkness = 0.05f;
 constexpr std::uint64_t kLampHash = 0x5341'0000'0001'0000;
 
-template <typename Value>
-Value Read(core::Address address) {
-  return *core::FromAddress<const Value*>(address);
-}
-
 int Steps(float value) {
   return static_cast<int>(std::lround(value * kSteps));
 }
 
 // An attached corona's position is relative to its entity.
 core::Vector3 WorldPosition(core::Address corona) {
-  const auto local = Read<core::Vector3>(corona);
-  const auto entity = Read<core::Address>(corona + kCoronaEntityOffset);
+  const auto local = core::Read<core::Vector3>(corona);
+  const auto entity = core::Read<core::Address>(corona + kCoronaEntityOffset);
   const bool is_attached =
-      entity != 0 &&
-      (Read<std::uint8_t>(corona + kCoronaFlagsOffset) & kCoronaAttached) != 0;
+      entity != 0 && (core::Read<std::uint8_t>(corona + kCoronaFlagsOffset) &
+                      kCoronaAttached) != 0;
   const core::Address matrix =
-      is_attached ? Read<core::Address>(entity + kEntityMatrixOffset) : 0;
+      is_attached ? core::Read<core::Address>(entity + kEntityMatrixOffset) : 0;
   const bool is_in_world = matrix == 0;
   if (is_in_world) {
     return local;
   }
-  const auto right = Read<core::Vector3>(matrix);
-  const auto forward = Read<core::Vector3>(matrix + kMatrixRowStride);
-  const auto upward = Read<core::Vector3>(matrix + 2 * kMatrixRowStride);
-  const auto origin = Read<core::Vector3>(matrix + 3 * kMatrixRowStride);
+  const auto right = core::Read<core::Vector3>(matrix);
+  const auto forward = core::Read<core::Vector3>(matrix + kMatrixRowStride);
+  const auto upward = core::Read<core::Vector3>(matrix + 2 * kMatrixRowStride);
+  const auto origin = core::Read<core::Vector3>(matrix + 3 * kMatrixRowStride);
   return core::Add(core::Add(core::Add(origin, core::Scale(right, local.x)),
                              core::Scale(forward, local.y)),
                    core::Scale(upward, local.z));
@@ -85,9 +80,9 @@ void Lamps::Draw(const Settings& settings, float darkness) {
   for (std::size_t i_lamp = 0; i_lamp < lamps_.size(); ++i_lamp) {
     const core::Address corona = sa::address::kCoronas + i_lamp * kCoronaStride;
     const bool is_lit =
-        is_dark && Read<std::uint32_t>(corona + kCoronaIdOffset) != 0 &&
-        Read<std::uint8_t>(corona + kCoronaFadeOffset) != 0 &&
-        Read<float>(corona + kCoronaFarClipOffset) < kSkyFarClip;
+        is_dark && core::Read<std::uint32_t>(corona + kCoronaIdOffset) != 0 &&
+        core::Read<std::uint8_t>(corona + kCoronaFadeOffset) != 0 &&
+        core::Read<float>(corona + kCoronaFarClipOffset) < kSkyFarClip;
     if (is_lit) {
       Put(settings, darkness, i_lamp);
     } else {
@@ -101,9 +96,9 @@ void Lamps::Put(const Settings& settings, float darkness, std::size_t i_lamp) {
   const core::Address corona = sa::address::kCoronas + i_lamp * kCoronaStride;
   const core::Vector3 position = WorldPosition(corona);
   // CRGBA: red, green, blue.
-  const auto red = Read<std::uint8_t>(corona + kCoronaColourOffset);
-  const auto green = Read<std::uint8_t>(corona + kCoronaColourOffset + 1);
-  const auto blue = Read<std::uint8_t>(corona + kCoronaColourOffset + 2);
+  const auto red = core::Read<std::uint8_t>(corona + kCoronaColourOffset);
+  const auto green = core::Read<std::uint8_t>(corona + kCoronaColourOffset + 1);
+  const auto blue = core::Read<std::uint8_t>(corona + kCoronaColourOffset + 2);
   const float strength = settings.lamp * darkness / kByte;
   const std::array<int, kKeySize> key = {
       Steps(position.x),

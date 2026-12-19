@@ -68,24 +68,21 @@ bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
   module_ = copy.empty() ? nullptr
                          : LoadLibraryExW(copy.c_str(), nullptr,
                                           LOAD_WITH_ALTERED_SEARCH_PATH);
-  HMODULE module = module_;
-  if (!module) {
+  if (!module_) {
     core::Log("guest: cannot load %ls (error %lu)", engine.c_str(),
               GetLastError());
     return false;
   }
-  const auto find = [module](auto& function, const char* name) {
-    function = core::FunctionFrom<std::remove_reference_t<decltype(function)>>(
-        GetProcAddress(module, name));
-    return function != nullptr;
+  const auto find = [this](const char* name, auto& function) {
+    return core::FindExport(module_, name, function);
   };
   const bool is_missing_exports =
-      !find(exports_.init, "MultiverseEngineInit") ||
-      !find(exports_.step, "MultiverseEngineStep") ||
-      !find(exports_.is_ready, "MultiverseEngineIsReady") ||
-      !find(exports_.place_player, "MultiverseEnginePlacePlayer") ||
-      !find(exports_.ground_height, "MultiverseEngineGroundHeight") ||
-      !find(exports_.shutdown, "MultiverseEngineShutdown");
+      !find("MultiverseEngineInit", exports_.init) ||
+      !find("MultiverseEngineStep", exports_.step) ||
+      !find("MultiverseEngineIsReady", exports_.is_ready) ||
+      !find("MultiverseEnginePlacePlayer", exports_.place_player) ||
+      !find("MultiverseEngineGroundHeight", exports_.ground_height) ||
+      !find("MultiverseEngineShutdown", exports_.shutdown);
   if (is_missing_exports) {
     core::Log("guest: %ls lacks the engine exports", engine.c_str());
     return false;

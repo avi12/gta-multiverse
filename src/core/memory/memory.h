@@ -26,10 +26,23 @@ Address AddressOf(Pointer pointer) {
   return std::bit_cast<Address>(pointer);
 }
 
+// A copy of the value at `address`.
+template <typename Value>
+Value Read(Address address) {
+  return *FromAddress<const Value*>(address);
+}
+
 // An exported function, as GetProcAddress returns it.
 template <typename Function>
 Function FunctionFrom(FARPROC exported) {
   return FromAddress<Function>(AddressOf(exported));
+}
+
+// Sets `function` to `module`'s export `name`; false if it has none.
+template <typename Function>
+bool FindExport(HMODULE module, const char* name, Function& function) {
+  function = FunctionFrom<Function>(GetProcAddress(module, name));
+  return function != nullptr;
 }
 
 }  // namespace multiverse::core

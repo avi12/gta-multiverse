@@ -19,11 +19,6 @@ constexpr std::uintptr_t kUpInFrame = 0x60;
 constexpr std::uintptr_t kAtInFrame = 0x70;
 constexpr std::uintptr_t kPositionInFrame = 0x80;
 
-template <typename Value>
-Value Read(std::uintptr_t address) {
-  return *core::FromAddress<const Value*>(address);
-}
-
 // eSwitchType::JUMPCUT and the script's claim on the camera.
 constexpr short kJumpCut = 2;
 constexpr int kScriptControl = 1;
@@ -56,20 +51,20 @@ void ReleaseCamera() {
 
 std::optional<core::View> ActiveCamera() {
   const auto camera =
-      Read<std::uintptr_t>(address::kTheCamera + kRwCameraInCamera);
+      core::Read<std::uintptr_t>(address::kTheCamera + kRwCameraInCamera);
   const bool is_camera_missing = camera == 0;
   if (is_camera_missing) {
     return std::nullopt;
   }
-  const auto frame = Read<std::uintptr_t>(camera + kFrameInRwCamera);
+  const auto frame = core::Read<std::uintptr_t>(camera + kFrameInRwCamera);
   const bool is_frame_missing = frame == 0;
   if (is_frame_missing) {
     return std::nullopt;
   }
-  return core::View{Read<core::Vector3>(frame + kPositionInFrame),
-                    Read<core::Vector3>(frame + kAtInFrame),
-                    Read<core::Vector3>(frame + kUpInFrame),
-                    Read<float>(camera + kViewWindowHeightInRwCamera)};
+  return core::View{core::Read<core::Vector3>(frame + kPositionInFrame),
+                    core::Read<core::Vector3>(frame + kAtInFrame),
+                    core::Read<core::Vector3>(frame + kUpInFrame),
+                    core::Read<float>(camera + kViewWindowHeightInRwCamera)};
 }
 
 }  // namespace multiverse::sa

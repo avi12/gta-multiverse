@@ -33,11 +33,6 @@ float Smooth(float from, float to, float value) {
   return part * part * (kSmoothCubic - kSmoothSquare * part);
 }
 
-template <typename Value>
-Value Read(core::Address address) {
-  return *core::FromAddress<const Value*>(address);
-}
-
 int Rounded(float value) {
   return static_cast<int>(std::lround(value * kRounding));
 }
@@ -65,15 +60,15 @@ void Sun::Draw(const Settings& settings) {
 }
 
 void Sun::Update(const Settings& settings) {
-  const int stored = Read<int>(sa::address::kTimeCycleStoredValue) & 0xF;
-  const auto to_sun = Read<core::Vector3>(sa::address::kVectorToSun +
-                                          static_cast<std::size_t>(stored) *
-                                              sizeof(core::Vector3));
+  const int stored = core::Read<int>(sa::address::kTimeCycleStoredValue) & 0xF;
+  const auto to_sun = core::Read<core::Vector3>(
+      sa::address::kVectorToSun +
+      static_cast<std::size_t>(stored) * sizeof(core::Vector3));
   const float day = Smooth(kSunsetHeight, kFullDayHeight, to_sun.z);
   darkness_ = 1.0f - day;
   const float clouds =
-      std::clamp(Read<float>(sa::address::kWeatherCloudCoverage) +
-                     Read<float>(sa::address::kWeatherFoggyness),
+      std::clamp(core::Read<float>(sa::address::kWeatherCloudCoverage) +
+                     core::Read<float>(sa::address::kWeatherFoggyness),
                  0.0f, 1.0f);
   const float clear = 1.0f - kCloudDimming * clouds;
 
