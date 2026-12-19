@@ -23,6 +23,7 @@ target_include_directories(plugin_sdk_injector SYSTEM INTERFACE
 # Engine-agnostic helpers shared by every game module.
 add_library(multiverse_core STATIC
   src/core/log.cc
+  src/core/monitor.cc
   src/core/paths.cc
   src/core/patch.cc
 )
@@ -34,6 +35,7 @@ add_library(multiverse_sa STATIC
   src/sa/boot_flow.cc
   src/sa/display_setup.cc
   src/sa/frame_events.cc
+  src/sa/frame_limiter.cc
   src/sa/player.cc
   src/sa/prologue_skip.cc
   src/sa/script_space.cc

@@ -69,6 +69,13 @@ inline constexpr Address kRwEngineGetNumVideoModes = 0x7F2CC0;
 // the 640x480 start-up value.
 inline constexpr Address kRsGlobalWidth = 0xC17044;
 inline constexpr Address kRsGlobalHeight = 0xC17048;
+// RsGlobal.maxFPS: the frame limiter's cap, set to 30 in RsInitialise
+// (0x619620, disasm; field from sdk skeleton.h).
+inline constexpr Address kRsGlobalMaxFps = 0xC1704C;
+// The main loop limits frames only while the menu's Frame Limiter is on:
+// `cmp [m_bPrefsFrameLimiter 0xBA6794], bl; jne limit` (disasm), followed
+// by the limiter at 0x748D81.
+inline constexpr Address kFrameLimiterCheck = 0x748D62;
 
 // Import address table slots of the game's window calls (pefile).
 inline constexpr Address kImportSetWindowPos = 0x8582E0;

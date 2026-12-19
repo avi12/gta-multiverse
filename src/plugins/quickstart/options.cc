@@ -40,6 +40,8 @@ Options LoadOptions(const std::filesystem::path& ini) {
       ReadSwitch(ini, L"SkipMainMenu", options.skip_main_menu);
   options.skip_prologue =
       ReadSwitch(ini, L"SkipPrologue", options.skip_prologue);
+  options.frame_limit = static_cast<int>(GetPrivateProfileIntW(
+      kSection, L"FrameLimit", options.frame_limit, ini.c_str()));
   return options;
 }
 

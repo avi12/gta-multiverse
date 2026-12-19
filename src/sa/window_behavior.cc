@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "core/log.h"
+#include "core/monitor.h"
 #include "core/patch.h"
 #include "sa/addresses.h"
 #include "sa/startup.h"
@@ -50,12 +51,6 @@ bool GameWindowInFront() {
   return game_window != nullptr && GetForegroundWindow() == game_window;
 }
 
-RECT PrimaryMonitorRect() {
-  MONITORINFO info = {.cbSize = sizeof(MONITORINFO)};
-  GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &info);
-  return info.rcMonitor;
-}
-
 // Where the window goes: over the primary monitor, or (tests) left of and
 // above every monitor.
 POINT WindowOrigin(const RECT& monitor, const RECT& frame) {
@@ -80,7 +75,7 @@ void ShapeGameWindow() {
     core::Log("window: game window not found");
     return;
   }
-  const RECT monitor = PrimaryMonitorRect();
+  const RECT monitor = core::PrimaryMonitor().bounds;
   const int width = window_options.width > 0 ? window_options.width
                                              : monitor.right - monitor.left;
   const int height = window_options.height > 0 ? window_options.height

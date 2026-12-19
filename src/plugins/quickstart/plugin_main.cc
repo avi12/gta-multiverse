@@ -12,6 +12,7 @@
 #include "plugins/quickstart/options.h"
 #include "sa/boot_flow.h"
 #include "sa/display_setup.h"
+#include "sa/frame_limiter.h"
 #include "sa/prologue_skip.h"
 #include "sa/user_files.h"
 #include "sa/window_behavior.h"
@@ -74,13 +75,16 @@ void Install() {
   const bool menu = InstallIf(options.skip_main_menu, sa::SkipMainMenu);
   const bool prologue =
       InstallIf(options.skip_prologue, sa::InstallPrologueSkip);
+  const bool frame_limit = InstallIf(options.frame_limit != 0, [&] {
+    return sa::InstallFrameLimiter(options.frame_limit);
+  });
 #ifdef MULTIVERSE_TEST_HARNESS
   sa::InstallTestHarness(LoadHarnessOptions(plugins));
 #endif
   core::Log(
       "installed: user_files=%d display=%d window=%d movies=%d menu=%d "
-      "prologue=%d",
-      user_files, display, window, movies, menu, prologue);
+      "prologue=%d frame_limit=%d",
+      user_files, display, window, movies, menu, prologue, frame_limit);
 }
 
 }  // namespace

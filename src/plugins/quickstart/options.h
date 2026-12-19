@@ -7,6 +7,7 @@
 #include <filesystem>
 
 #include "sa/display_setup.h"
+#include "sa/frame_limiter.h"
 #include "sa/window_behavior.h"
 
 namespace multiverse::quickstart {
@@ -21,6 +22,9 @@ struct Options {
   bool skip_movies = true;
   bool skip_main_menu = true;
   bool skip_prologue = true;
+  // Frame cap; sa::kMonitorRefreshRate (-1) = the monitor's refresh rate,
+  // 0 = the game's own behaviour.
+  int frame_limit = sa::kMonitorRefreshRate;
 };
 
 // Reads `ini` ([Quickstart] section); missing keys keep their defaults.
