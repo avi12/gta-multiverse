@@ -3,14 +3,20 @@
 
 #include "plugins/portals/gameplay/places.h"
 
+#include <cmath>
 #include <numbers>
+#include <optional>
 
 #include "core/files/log.h"
+#include "sa/world/player.h"
 
 namespace multiverse::portals {
 namespace {
 
 constexpr float kDoorwayGap = 0.6f;
+// Ground is looked for this far above a row, and believed this far from it.
+constexpr float kGroundSearchAbove = 2.0f;
+constexpr float kGroundReach = 5.0f;
 
 }  // namespace
 
@@ -36,9 +42,10 @@ portal::Anchor DoorAnchor(const Session& session, std::size_t from,
   const float right =
       (static_cast<float>(DoorSlot(from, to)) - middle) * spacing;
   const portal::Vector3 forward = portal::Facing(centre.heading);
-  return {{centre.floor.x + forward.y * right,
-           centre.floor.y - forward.x * right, centre.floor.z},
-          centre.heading};
+  return {
+      {centre.floor.x + forward.y * right, centre.floor.y - forward.x * right,
+       session.hubs[from].floors[to].value_or(centre.floor.z)},
+      centre.heading};
 }
 
 portal::Portal Link(const Session& session, std::size_t from, std::size_t to) {
@@ -71,8 +78,49 @@ void PlaceHub(Session& session, std::size_t place, const portal::Vector3& feet,
       {feet.x + forward.x * metres, feet.y + forward.y * metres, feet.z},
       heading};
   hub.is_placed = true;
+  hub.floors = {};
   core::Log("doorways of world %zu at %.1f %.1f %.1f", place,
             hub.centre.floor.x, hub.centre.floor.y, hub.centre.floor.z);
+}
+
+namespace {
+
+// Asks `from`'s world for the ground under its doorway into `to`.
+void SettleFloor(Session& session, std::size_t from, std::size_t to) {
+  Hub& hub = session.hubs[from];
+  const portal::Anchor door = DoorAnchor(session, from, to);
+  const portal::Vector3 above = {door.floor.x, door.floor.y,
+                                 hub.centre.floor.z + kGroundSearchAbove};
+  World* world = GuestAt(session, from);
+  const std::optional<float> ground =
+      world ? world->guest.GroundHeight(above) : sa::GroundHeight(above);
+  const bool is_believable =
+      ground && std::abs(*ground - hub.centre.floor.z) < kGroundReach;
+  if (is_believable) {
+    hub.floors[to] = ground;
+    core::Log("doorway of world %zu into %zu stands at %.2f", from, to,
+              *ground);
+  }
+}
+
+void SettleRow(Session& session, std::size_t from) {
+  const Hub& hub = session.hubs[from];
+  for (std::size_t i_to = 0; i_to < PlaceCount(session); ++i_to) {
+    const bool is_settled = i_to == from || hub.floors[i_to].has_value();
+    if (!is_settled) {
+      SettleFloor(session, from, i_to);
+    }
+  }
+}
+
+}  // namespace
+
+void SettleFloors(Session& session) {
+  for (std::size_t i_from = 0; i_from < PlaceCount(session); ++i_from) {
+    if (session.hubs[i_from].is_placed) {
+      SettleRow(session, i_from);
+    }
+  }
 }
 
 portal::Vector3 Beyond(const portal::Anchor& anchor, float metres) {

@@ -84,6 +84,7 @@ bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
       !find(exports_.step, "MultiverseEngineStep") ||
       !find(exports_.is_ready, "MultiverseEngineIsReady") ||
       !find(exports_.place_player, "MultiverseEnginePlacePlayer") ||
+      !find(exports_.ground_height, "MultiverseEngineGroundHeight") ||
       !find(exports_.shutdown, "MultiverseEngineShutdown");
   if (is_missing_exports) {
     core::Log("guest: %ls lacks the engine exports", engine.c_str());
@@ -269,6 +270,19 @@ void GuestWorld::PlacePlayer(const multiverse::PlayerState& player) {
     is_running_ = false;
     core::Log("guest: moving the player failed; portal closed");
   }
+}
+
+std::optional<float> GuestWorld::GroundHeight(const Vector3& point) {
+  if (!is_running_) {
+    return std::nullopt;
+  }
+  const ScopedHostState host(device_, host_state_);
+  const std::array<float, 3> from = {point.x, point.y, point.z};
+  float height = 0.0f;
+  const bool is_found = Guarded([&] {
+    return exports_.ground_height(from.data(), &height);
+  });
+  return is_found ? std::optional(height) : std::nullopt;
 }
 
 GuestWorld::Live GuestWorld::Detach() {

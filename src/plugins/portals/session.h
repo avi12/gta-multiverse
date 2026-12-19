@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "portal/guest_world.h"
@@ -30,6 +31,8 @@ struct World {
 // Where a world's row of doorways stands, facing the way you walk into them.
 struct Hub {
   portal::Anchor centre = {};
+  // The ground under the doorway to each place, once its world has told it.
+  std::array<std::optional<float>, kMaxPlaces> floors = {};
   bool is_placed = false;
   bool is_shown = false;  // Its world was drawn for a doorway this frame.
   core::View view = {};   // The camera that drawing was for.

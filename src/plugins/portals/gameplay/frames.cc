@@ -328,6 +328,7 @@ void Play(Session& session, float seconds) {
   for (Hub& hub : session.hubs) {
     hub.is_shown = false;
   }
+  SettleFloors(session);
   if (World* current = GuestAt(session, session.inside)) {
     PlayInGuest(session, *current, seconds);
   } else {

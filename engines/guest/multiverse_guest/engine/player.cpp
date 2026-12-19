@@ -124,6 +124,19 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
   return true;
 }
 
+MULTIVERSE_ENGINE_API bool MultiverseEngineGroundHeight(const float* point,
+                                                        float* height) {
+  const bool is_unanswerable = !multiverse_guest::State().is_running ||
+                               point == nullptr || height == nullptr;
+  if (is_unanswerable) {
+    return false;
+  }
+  bool is_found = false;
+  *height =
+      CWorld::FindGroundZFor3DCoord(point[0], point[1], point[2], &is_found);
+  return is_found;
+}
+
 MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
     const multiverse::PlayerState* player) {
   CPlayerPed* ped = FindPlayerPed();

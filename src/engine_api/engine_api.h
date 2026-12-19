@@ -139,6 +139,11 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
 MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
     const multiverse::PlayerState* player);
 
+// The height of the ground under `point` (x, y, z), searching downwards from it; false
+// where there is none or its collision is not loaded.
+MULTIVERSE_ENGINE_API bool MultiverseEngineGroundHeight(const float* point,
+                                                        float* height);
+
 // Called before and after the host resets the device.
 MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice();
 MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,

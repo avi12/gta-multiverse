@@ -46,7 +46,8 @@ bool HasRebuiltEngine(Session& session) {
   }
   session.last_engine_check = now;
   for (const auto& world : session.worlds) {
-    if (IsRebuilt(*world)) {
+    const bool is_wanted = !world->guest.IsBroken() && IsRebuilt(*world);
+    if (is_wanted) {
       return true;
     }
   }
@@ -56,7 +57,16 @@ bool HasRebuiltEngine(Session& session) {
 void RestartRebuiltEngines(Session& session, HWND window,
                            IDirect3DDevice9* device) {
   for (const auto& world : session.worlds) {
-    if (IsRebuilt(*world)) {
+    const bool is_rebuilt = IsRebuilt(*world);
+    const bool is_stuck = is_rebuilt && world->guest.IsBroken();
+    if (is_stuck) {
+      core::Log(
+          "swap: %ls faulted earlier; restart the game to load the new one",
+          world->paths.engine.filename().c_str());
+      world->engine_time = core::WriteTime(world->paths.engine);
+      continue;
+    }
+    if (is_rebuilt) {
       core::Log("swap: restarting %ls", world->paths.engine.filename().c_str());
       world->guest.Stop();
       StartGuest(*world, window, device);

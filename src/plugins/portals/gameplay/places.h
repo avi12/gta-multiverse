@@ -34,6 +34,10 @@ bool IsOpen(Session& session, std::size_t place);
 void PlaceHub(Session& session, std::size_t place, const portal::Vector3& feet,
               float heading, float metres);
 
+// Stands each doorway on its own world's ground, so that walking through keeps
+// the player at ground level. Retried until that ground has loaded.
+void SettleFloors(Session& session);
+
 // The point `metres` past an anchor (behind it when negative), at body height.
 portal::Vector3 Beyond(const portal::Anchor& anchor, float metres);
 

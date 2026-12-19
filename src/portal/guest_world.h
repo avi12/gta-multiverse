@@ -38,6 +38,7 @@ class GuestWorld {
     decltype(&::MultiverseEngineStep) step;
     decltype(&::MultiverseEngineIsReady) is_ready;
     decltype(&::MultiverseEnginePlacePlayer) place_player;
+    decltype(&::MultiverseEngineGroundHeight) ground_height;
     decltype(&::MultiverseEngineShutdown) shutdown;
   };
 
@@ -78,12 +79,20 @@ class GuestWorld {
   // Moves the guest's player; only meaningful once IsReady.
   void PlacePlayer(const multiverse::PlayerState& player);
 
+  // The guest's ground under `point`, searching downwards from it.
+  std::optional<float> GroundHeight(const Vector3& point);
+
   // Shuts the guest down and releases every device resource, as required
   // before the host resets its device.
   void Stop();
 
   [[nodiscard]] bool IsRunning() const {
     return is_running_;
+  }
+  // Loaded but not running: it faulted or failed to start. Starting another
+  // engine over what it left behind has crashed the game.
+  [[nodiscard]] bool IsBroken() const {
+    return module_ != nullptr && !is_running_;
   }
   // True once the guest's player is in control; `player` receives them.
   bool IsReady(multiverse::PlayerState* player) const;
