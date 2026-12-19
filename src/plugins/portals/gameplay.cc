@@ -216,7 +216,7 @@ void Abandon(Session& session) {
 // walking back through its doorway returns them.
 void PlayInside(Session& session, float seconds) {
   World& world = *session.inside;
-  sa::FreezePlayer(true);  // Scripts may hand control back.
+  sa::FreezePlayer(true);       // Scripts may hand control back.
   sa::SetPlayerVisible(false);  // Or CJ shows in the doorway back.
   const multiverse::InputFrame input = sa::ReadInput(GameWindow());
   world.guest.Step(seconds, {}, kInsideGain, &input, &session.inside_door);
