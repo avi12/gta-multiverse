@@ -38,11 +38,18 @@ void RunAll(const char* when, std::vector<StartupCallback>& callbacks) {
   callbacks.clear();
 }
 
+bool ends_at_quit = false;
+
 int WINAPI WinMainAfterPlugins(HINSTANCE instance, HINSTANCE previous,
                                LPSTR command_line, int show) {
   RunAll("plugins loaded (at WinMain)", PluginsLoadedCallbacks());
-  return core::FromAddress<WinMainFn>(original_win_main)(instance, previous,
-                                                         command_line, show);
+  const int result = core::FromAddress<WinMainFn>(original_win_main)(
+      instance, previous, command_line, show);
+  if (ends_at_quit) {
+    // The game has saved and shut down by now; only unloading is left.
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(result));
+  }
+  return result;
 }
 
 int __cdecl SelectDeviceStart() {
@@ -59,6 +66,13 @@ bool HookSelectDeviceStart() {
 }
 
 }  // namespace
+
+bool InstallCleanExit() {
+  ends_at_quit = true;
+  return core::PatchBytes("ignore a windowless copy",
+                          address::kRunningWithoutWindow, {0xA1, 0x54},
+                          {0xEB, 0x12});
+}
 
 bool RunAfterPluginsLoaded(StartupCallback callback) {
   // The WinMain hook only fires with early-loading loaders; the device

@@ -15,6 +15,7 @@
 #include "sa/frame_limiter.h"
 #include "sa/latched_keys.h"
 #include "sa/prologue_skip.h"
+#include "sa/startup.h"
 #include "sa/user_files.h"
 #include "sa/window_behavior.h"
 
@@ -76,6 +77,7 @@ void Install() {
         return sa::InstallUserFilesRedirect(plugins / kUserFilesFolder);
       });
   const bool has_display = sa::InstallDisplaySetup(options.display);
+  core::Log("clean exit: %d", static_cast<int>(sa::InstallCleanExit()));
   const bool has_window = InstallIf(
       options.display.is_windowed && options.should_manage_window, [&] {
         return sa::InstallWindowBehavior(options.window);

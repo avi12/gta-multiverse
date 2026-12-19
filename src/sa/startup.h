@@ -20,6 +20,12 @@ bool RunAfterPluginsLoaded(StartupCallback callback);
 // be called from DllMain. Returns false if the hook failed.
 bool RunOnceWindowExists(StartupCallback callback);
 
+// Lets the game start beside a leftover copy of it that has no window, and
+// makes it end at once when it quits: with guest engines loaded, a normal exit
+// can leave a process that never dies and blocks the next launch. Must be
+// called from DllMain.
+bool InstallCleanExit();
+
 }  // namespace multiverse::sa
 
 #endif  // GTA_MULTIVERSE_SRC_SA_STARTUP_H_

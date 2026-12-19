@@ -144,6 +144,10 @@ inline constexpr Address kMouseNegateX = 0xBA6744;
 inline constexpr Address kMouseNegateY = 0xBA6745;
 // CPad::Pads[0] (0xB73458) .DisablePlayerControls (offset 0x10E, sdk).
 inline constexpr Address kDisablePlayerControls = 0xB73458 + 0x10E;
+// IsAlreadyRunning (0x7468E0, disasm): where the game's mutex exists but its
+// window does not, it reads a null window handle and crashes. From here, a
+// jump reaches the `return false` at 0x746938.
+inline constexpr Address kRunningWithoutWindow = 0x746924;
 // IDirect3DDevice9* RwD3D9Device (sdk common.cpp).
 inline constexpr Address kD3D9Device = 0xC97C28;
 // CAudioEngine AudioEngine, SetEffectsMasterVolume(char) and
