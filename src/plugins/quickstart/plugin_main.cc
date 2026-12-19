@@ -10,17 +10,17 @@
 #include "core/files/log.h"
 #include "core/files/paths.h"
 #include "plugins/quickstart/options.h"
-#include "sa/boot_flow.h"
-#include "sa/display_setup.h"
-#include "sa/frame_limiter.h"
-#include "sa/latched_keys.h"
-#include "sa/prologue_skip.h"
-#include "sa/startup.h"
-#include "sa/user_files.h"
-#include "sa/window_behavior.h"
+#include "sa/boot/boot_flow.h"
+#include "sa/boot/prologue_skip.h"
+#include "sa/boot/user_files.h"
+#include "sa/hooks/startup.h"
+#include "sa/input/latched_keys.h"
+#include "sa/window/display_setup.h"
+#include "sa/window/frame_limiter.h"
+#include "sa/window/window_behavior.h"
 
 #ifdef MULTIVERSE_TEST_HARNESS
-#include "sa/test_harness.h"
+#include "sa/testing/test_harness.h"
 #endif
 
 namespace multiverse::quickstart {

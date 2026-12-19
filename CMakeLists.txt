@@ -56,21 +56,21 @@ target_link_libraries(test_host PRIVATE d3d9 dbghelp)
 
 # San Andreas 1.0 US engine integration.
 add_library(multiverse_sa STATIC
-  src/sa/boot_flow.cc
-  src/sa/camera.cc
-  src/sa/display_setup.cc
-  src/sa/escape_guard.cc
-  src/sa/frame_events.cc
-  src/sa/frame_limiter.cc
-  src/sa/host_input.cc
-  src/sa/latched_keys.cc
-  src/sa/player.cc
-  src/sa/prologue_skip.cc
-  src/sa/scene_events.cc
-  src/sa/script_space.cc
-  src/sa/startup.cc
-  src/sa/user_files.cc
-  src/sa/window_behavior.cc
+  src/sa/boot/boot_flow.cc
+  src/sa/world/camera.cc
+  src/sa/window/display_setup.cc
+  src/sa/input/escape_guard.cc
+  src/sa/hooks/frame_events.cc
+  src/sa/window/frame_limiter.cc
+  src/sa/input/host_input.cc
+  src/sa/input/latched_keys.cc
+  src/sa/world/player.cc
+  src/sa/boot/prologue_skip.cc
+  src/sa/hooks/scene_events.cc
+  src/sa/script/script_space.cc
+  src/sa/hooks/startup.cc
+  src/sa/boot/user_files.cc
+  src/sa/window/window_behavior.cc
 )
 target_link_libraries(multiverse_sa PUBLIC multiverse_core)
 
@@ -78,7 +78,7 @@ target_link_libraries(multiverse_sa PUBLIC multiverse_core)
 # run unseen. Off for release builds.
 option(MULTIVERSE_TEST_HARNESS "Build the test harness into plugins" OFF)
 if(MULTIVERSE_TEST_HARNESS)
-  target_sources(multiverse_sa PRIVATE src/sa/test_harness.cc)
+  target_sources(multiverse_sa PRIVATE src/sa/testing/test_harness.cc)
   target_compile_definitions(multiverse_sa PUBLIC MULTIVERSE_TEST_HARNESS)
   target_link_libraries(multiverse_sa PRIVATE psapi)
 endif()

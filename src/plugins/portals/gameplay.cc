@@ -15,12 +15,12 @@
 #include "portal/portal_math.h"
 #include "portal/portal_renderer.h"
 #include "sa/addresses.h"
-#include "sa/camera.h"
-#include "sa/escape_guard.h"
-#include "sa/frame_events.h"
-#include "sa/host_input.h"
-#include "sa/player.h"
-#include "sa/scene_events.h"
+#include "sa/hooks/frame_events.h"
+#include "sa/hooks/scene_events.h"
+#include "sa/input/escape_guard.h"
+#include "sa/input/host_input.h"
+#include "sa/world/camera.h"
+#include "sa/world/player.h"
 
 namespace multiverse::portals {
 namespace {

@@ -6,9 +6,9 @@
 
 #include <filesystem>
 
-#include "sa/display_setup.h"
-#include "sa/frame_limiter.h"
-#include "sa/window_behavior.h"
+#include "sa/window/display_setup.h"
+#include "sa/window/frame_limiter.h"
+#include "sa/window/window_behavior.h"
 
 namespace multiverse::quickstart {
 

@@ -8,8 +8,8 @@
 #include "core/files/shadow_copy.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay_api.h"
-#include "sa/frame_events.h"
-#include "sa/scene_events.h"
+#include "sa/hooks/frame_events.h"
+#include "sa/hooks/scene_events.h"
 
 namespace multiverse::portals {
 namespace {
