@@ -17,6 +17,7 @@ class ScriptedCamera {
  private:
   int camera_ = 0;
   int player_ = 0;
+  bridge::Vector3 home_ = {};  // Where the player was before.
 };
 
 }  // namespace multiverse::gta5

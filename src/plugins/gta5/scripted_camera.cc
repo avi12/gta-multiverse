@@ -24,9 +24,16 @@ void ScriptedCamera::Drive(const CameraShot& shot) {
     camera_ = CAM::CREATE_CAM(kind.data(), TRUE);
     CAM::SET_CAM_ACTIVE(camera_, TRUE);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE);
-    // Streaming leaves the player, who must not fall through unloaded ground.
+    // The game loads the ground in full only near the player, so they wait at
+    // the doorway, where they touch nothing.
     player_ = PLAYER::PLAYER_PED_ID();
+    const Vector3 home = ENTITY::GET_ENTITY_COORDS(player_, TRUE);
+    home_ = {home.x, home.y, home.z};
     ENTITY::FREEZE_ENTITY_POSITION(player_, TRUE);
+    ENTITY::SET_ENTITY_COLLISION(player_, FALSE, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(player_, kDoorwayAnchor.x,
+                                        kDoorwayAnchor.y, kDoorwayAnchor.z,
+                                        FALSE, FALSE, FALSE);
     // The camera stands where they may: they are not part of the view.
     ENTITY::SET_ENTITY_VISIBLE(player_, FALSE, FALSE);
     core::Log("gta5: camera driven by the bridge");
@@ -53,6 +60,9 @@ void ScriptedCamera::Release() {
   CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE);
   CAM::DESTROY_CAM(camera_, FALSE);
   STREAMING::CLEAR_FOCUS();
+  ENTITY::SET_ENTITY_COORDS_NO_OFFSET(player_, home_.x, home_.y, home_.z, FALSE,
+                                      FALSE, FALSE);
+  ENTITY::SET_ENTITY_COLLISION(player_, TRUE, TRUE);
   ENTITY::FREEZE_ENTITY_POSITION(player_, FALSE);
   ENTITY::SET_ENTITY_VISIBLE(player_, TRUE, FALSE);
   camera_ = 0;
