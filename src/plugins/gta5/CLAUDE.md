@@ -17,9 +17,10 @@ when no new pose arrives for 500 ms or F8 turns it off.
   (`bridge/stamp/frame_stamp.h`), which `src/capture` reads and covers.
 - While driven the HUD is hidden, streaming focus follows the camera and the
   player is frozen.
-- The log is `multiverse_gta5.log` beside the plugin.
-- Hot swap: `tools\gta5\build.cmd gameplay`, then copy the DLL beside the
-  plugin; never unload the `.asi`, which crashes the game.
+- The log is `multiverse_gta5.log` in that folder too.
+- Hot swap: `tools\gta5\build.cmd gameplay` puts the DLL in
+  `%LOCALAPPDATA%\gta-multiverse\gta5`, where the loader watches (the game locks
+  files in its own folder); never unload the `.asi`, which crashes the game.
 - Build `tools\gta5\build.cmd`, test `tools\gta5\test.cmd` (no game, exits
   non-zero). The anchor's Los Santos spot is not yet checked in the game.
 

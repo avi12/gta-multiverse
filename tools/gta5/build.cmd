@@ -15,6 +15,7 @@ set LIBS="%R%\build\scripthookv\sdk\lib\ScriptHookV.lib" user32.lib
 if not exist "%R%\build\gta5\host" mkdir "%R%\build\gta5\host"
 rem The loader, which only a restart replaces; skipped while the game holds it.
 rem usage: tools\gta5\build.cmd [gameplay]
+rem The logic is also installed where the running loader picks it up.
 if "%~1"=="gameplay" goto gameplay
 cl %FLAGS% "%R%\src\plugins\gta5\host.cc" "%R%\src\core\files\log.cc" ^
   "%R%\src\core\files\shadow_copy.cc" /Fo"%R%\build\gta5\host\\" ^
@@ -26,4 +27,6 @@ cl %FLAGS% "%R%\src\plugins\gta5\gameplay.cc" "%R%\src\plugins\gta5\camera_math.
   "%R%\src\portal\portal_math.cc" "%R%\src\core\windows\foreground.cc" ^
   "%R%\src\bridge\channel.cc" "%R%\src\bridge\shared_region.cc" "%R%\src\core\files\log.cc" ^
   /Fo"%R%\build\gta5\\" /Fe"%R%\build\gta5\multiverse_gta5_gameplay.dll" ^
-  /link %LIBS%
+  /link %LIBS% || exit /b 1
+if not exist "%LOCALAPPDATA%\gta-multiverse\gta5" mkdir "%LOCALAPPDATA%\gta-multiverse\gta5"
+copy /y "%R%\build\gta5\multiverse_gta5_gameplay.dll" "%LOCALAPPDATA%\gta-multiverse\gta5\" >nul

@@ -1,6 +1,7 @@
 // multiverse_gta5.asi: the GTA V plugin's loader. It runs the script thread and
 // calls multiverse_gta5_gameplay.dll each frame, loading it again whenever it
-// is rebuilt. This file stays loaded, so it stays small: unloading a script
+// is rebuilt. That DLL and the logs live in %LOCALAPPDATA%\gta-multiverse\gta5:
+// the game locks every file its own folder held at start-up. This file stays loaded, so it stays small: unloading a script
 // while it waits crashes the game. Story mode only.
 
 #include <windows.h>
@@ -9,6 +10,7 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <system_error>
 
 #include "core/files/log.h"
 #include "core/files/shadow_copy.h"
@@ -20,6 +22,7 @@ namespace {
 
 constexpr ULONGLONG kWatchMilliseconds = 1000;
 constexpr wchar_t kLog[] = L"multiverse_gta5.log";
+constexpr wchar_t kFolder[] = L"gta-multiverse\\gta5";
 constexpr wchar_t kGameplay[] = L"multiverse_gta5_gameplay.dll";
 
 struct Gameplay {
@@ -30,7 +33,6 @@ struct Gameplay {
   void* session = nullptr;
 };
 
-HMODULE g_module = nullptr;
 std::atomic<bool> g_is_enabled = true;
 
 void OnKey(DWORD key, WORD /*repeats*/, BYTE /*scan_code*/, BOOL /*extended*/,
@@ -67,11 +69,17 @@ void Swap(Gameplay& running, const std::filesystem::path& library,
   multiverse::core::Log("gta5: gameplay loaded");
 }
 
+std::filesystem::path Folder() {
+  std::array<wchar_t, MAX_PATH> local = {};
+  GetEnvironmentVariableW(L"LOCALAPPDATA", local.data(),
+                          static_cast<DWORD>(local.size()));
+  return std::filesystem::path(local.data()) / kFolder;
+}
+
 void Run() {
-  std::array<wchar_t, MAX_PATH> plugin = {};
-  GetModuleFileNameW(g_module, plugin.data(),
-                     static_cast<DWORD>(plugin.size()));
-  const auto folder = std::filesystem::path(plugin.data()).parent_path();
+  const std::filesystem::path folder = Folder();
+  std::error_code ignored;
+  std::filesystem::create_directories(folder, ignored);
   multiverse::core::InitLog(folder / kLog);
   multiverse::core::Log("gta5: running, game version %d",
                         static_cast<int>(getGameVersion()));
@@ -104,7 +112,6 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID /*reserved*/) {
   const bool is_attaching = reason == DLL_PROCESS_ATTACH;
   const bool is_detaching = reason == DLL_PROCESS_DETACH;
   if (is_attaching) {
-    g_module = module;
     scriptRegister(module, &Run);
     keyboardHandlerRegister(&OnKey);
   } else if (is_detaching) {
