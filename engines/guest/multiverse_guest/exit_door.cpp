@@ -1,4 +1,7 @@
 // Copyright 2026 gta-multiverse authors.
+//
+// Draws the doorway back to the host with the shared portal renderer. Built as
+// C++20, unlike the rest of the guest.
 
 #ifdef MULTIVERSE_GUEST
 

@@ -1,4 +1,6 @@
 // Copyright 2026 gta-multiverse authors.
+//
+// Turns changes in the host's input frame into the engine's key events.
 
 #ifdef MULTIVERSE_GUEST
 

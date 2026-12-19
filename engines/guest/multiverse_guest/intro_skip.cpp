@@ -1,4 +1,7 @@
 // Copyright 2026 gta-multiverse authors.
+//
+// Decides what to press to get past the opening cutscenes, and when the player
+// is in control.
 
 #ifdef MULTIVERSE_GUEST
 
