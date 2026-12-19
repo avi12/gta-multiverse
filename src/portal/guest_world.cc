@@ -19,6 +19,9 @@ class ScopedHostState {
     state_->Capture();
     device_->GetRenderTarget(0, &color_);
     device_->GetDepthStencilSurface(&depth_);
+    // Guests never set this and need it smooth; San Andreas can leave it flat,
+    // which turns their sky's gradient into two flat triangles.
+    device_->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
   }
   ~ScopedHostState() {
     // Targets first: setting one resets the viewport the state block holds.
