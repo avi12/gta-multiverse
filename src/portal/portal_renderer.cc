@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 
 namespace multiverse::portal {
 namespace {
@@ -29,13 +28,6 @@ constexpr DWORD kProjectedFormat =
 
 // Half the frame: its middle, and its half-width, in texture coordinates.
 constexpr float kHalf = 0.5f;
-
-// The doorway is drawn as a grid, since its picture bends where the ground
-// seen through it meets the far scenery.
-constexpr int kColumns = 16;
-constexpr int kRows = 32;
-// How far off, in metres, whatever is not ground is taken to be.
-constexpr float kSceneryDistance = 60.0f;
 
 const D3DMATRIX kIdentity = {
     {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
@@ -94,96 +86,37 @@ void FillScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
   device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, screen, sizeof(ScreenVertex));
 }
 
-// The picture's texture coordinates for a point of the doorway, as the eye sees
-// it now. Behind the point is taken to be the ground, at the level of the
-// doorway's floor, or else scenery far away. So the ground keeps its place
-// wherever the eye has moved since the picture was rendered.
-class Lookup {
- public:
-  Lookup(const View& view, const D3DSURFACE_DESC& size, const Vector3& eye,
-         float floor)
-      : view_(view),
-        right_(Cross(view.forward, view.up)),
-        moved_(Subtract(eye, view.position)),
-        eye_(eye),
-        floor_(floor),
-        y_scale_(kHalf / view.tan_half_vertical_fov),
-        x_scale_(y_scale_ * static_cast<float>(size.Height) /
-                 static_cast<float>(size.Width)),
-        // Direct3D 9 puts pixel centres half a pixel off the texel centres.
-        u_middle_(kHalf + kHalf / static_cast<float>(size.Width)),
-        v_middle_(kHalf + kHalf / static_cast<float>(size.Height)) {
-  }
-
-  [[nodiscard]] ProjectedVertex At(const Vector3& point) const {
-    const Vector3 ray = Subtract(point, eye_);
-    const float length = std::sqrt(Dot(ray, ray));
-    // The point over the distance to what lies behind it: linear across the
-    // doorway, so the picture does not warp between the grid's points.
-    const float above = eye_.z - floor_;
-    const bool is_over_floor = above > 0.0f;
-    const float to_ground = is_over_floor ? (eye_.z - point.z) / above : 0.0f;
-    const float nearness = std::max(to_ground, length / kSceneryDistance);
-    const Vector3 seen = {ray.x + moved_.x * nearness,
-                          ray.y + moved_.y * nearness,
-                          ray.z + moved_.z * nearness};
-    const float depth = Dot(seen, view_.forward);
-    return {point, Dot(seen, right_) * x_scale_ + depth * u_middle_,
-            -Dot(seen, view_.up) * y_scale_ + depth * v_middle_, depth};
-  }
-
- private:
-  View view_;
-  Vector3 right_;
-  Vector3 moved_;  // From the picture's camera to the eye.
-  Vector3 eye_;
-  float floor_;
-  float y_scale_;
-  float x_scale_;
-  float u_middle_;
-  float v_middle_;
-};
-
-Vector3 Between(const Vector3& from, const Vector3& to, float share) {
-  return {from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share,
-          from.z + (to.z - from.z) * share};
-}
-
-// One row of the grid as a triangle strip.
-using Row = std::array<ProjectedVertex, 2 * (kColumns + 1)>;
-
-Row RowOf(const Lookup& lookup, const std::array<Vector3, 4>& corners,
-          int i_row) {
-  Row row = {};
-  for (std::size_t i = 0; i < row.size(); ++i) {
-    // A strip takes the row's two edges in turn, column by column.
-    const std::size_t column = i / 2;
-    const float across = static_cast<float>(column) / kColumns;
-    const float along =
-        static_cast<float>(i_row + static_cast<int>(i % 2)) / kRows;
-    row[i] = lookup.At(Between(Between(corners[0], corners[1], across),
-                               Between(corners[2], corners[3], across), along));
-  }
-  return row;
-}
-
-// Paints the picture onto the marked doorway.
+// Paints the picture onto the marked doorway, each point of it taken from where
+// the picture's camera looked the same way the eye now looks at that point. The
+// scenery is so taken to be far away: distant things hold still however late
+// the picture is and wherever the eye has moved since, and near ones trail it.
 void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
                         const Picture& picture, const Vector3& eye) {
   D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   picture.frame->GetLevelDesc(0, &desc);
-  const Lookup lookup(picture.view, desc, eye, portal.host.floor.z);
+  const float width = static_cast<float>(desc.Width);
+  const float height = static_cast<float>(desc.Height);
+  const View& view = picture.view;
+  const Vector3 right = Cross(view.forward, view.up);
+  const float y_scale = kHalf / view.tan_half_vertical_fov;
+  const float x_scale = y_scale * height / width;
   const std::array<Vector3, 4> corners = Corners(portal);
+  std::array<ProjectedVertex, 4> strip = {};
+  for (std::size_t i = 0; i < corners.size(); ++i) {
+    const Vector3 ray = Subtract(corners[i], eye);
+    const float depth = Dot(ray, view.forward);
+    // Direct3D 9 puts pixel centres half a pixel off the texel centres.
+    strip[i] = {
+        corners[i], Dot(ray, right) * x_scale + depth * (kHalf + kHalf / width),
+        -Dot(ray, view.up) * y_scale + depth * (kHalf + kHalf / height), depth};
+  }
   device->SetFVF(kProjectedFormat);
   device->SetTransform(D3DTS_TEXTURE0, &kIdentity);
   SampleFrame(device, picture.frame, D3DTEXF_LINEAR);
   device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
                                D3DTTFF_COUNT3 | D3DTTFF_PROJECTED);
-  for (int i_row = 0; i_row < kRows; ++i_row) {
-    const Row row = RowOf(lookup, corners, i_row);
-    device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2 * kColumns, row.data(),
-                            sizeof(ProjectedVertex));
-  }
+  device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, strip.data(),
+                          sizeof(ProjectedVertex));
 }
 
 // Fixed function, with nothing that would discard or alter the guest's pixels.
