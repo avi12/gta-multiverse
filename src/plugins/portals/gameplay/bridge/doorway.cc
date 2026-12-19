@@ -173,6 +173,31 @@ void BridgeDoorway::TakePicture(IDirect3DDevice9* device) {
   bridge::ReleasePicture(incoming);
 }
 
+void BridgeDoorway::TakeScenery() {
+  if (!scenery_mapping_.Open(false)) {
+    return;
+  }
+  const bridge::SceneryLayout& layout = scenery_mapping_.Layout();
+  const std::uint32_t scans = layout.scans.load(std::memory_order_acquire);
+  const bool has_moved = scenery_floor_.x != door_.floor.x ||
+                         scenery_floor_.y != door_.floor.y ||
+                         scenery_floor_.z != door_.floor.z;
+  const bool is_new = scans != 0 && (scans != scans_ || has_moved);
+  if (!is_new) {
+    return;
+  }
+  if (scenery_.empty()) {
+    core::Log("bridge: the peer's street has arrived");
+  }
+  scans_ = scans;
+  scenery_floor_ = door_.floor;
+  scenery_.clear();
+  for (const bridge::SceneryPoint& point :
+       layout.points[scans % bridge::kScenerySlots]) {
+    scenery_.push_back(core::Add(door_.floor, {point.x, point.y, point.z}));
+  }
+}
+
 void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
                            const core::View& view, const core::Vector3& player,
                            float heading) {
@@ -183,6 +208,7 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
   view_ = view;
   SendPose(view, player, heading);
   TakePicture(device);
+  TakeScenery();
   const bool is_publishing =
       picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
   is_shown_ = is_publishing;
@@ -219,7 +245,9 @@ void BridgeDoorway::Draw(IDirect3DDevice9* device,
   const bool is_drawn =
       is_shown_ && transfer_ && portal::IsInFront(here, view_);
   if (is_drawn) {
-    portal::DrawPortal(device, here, {transfer_->Texture(), picture_view_},
+    portal::DrawPortal(device, here,
+                       {transfer_->Texture(), picture_view_, scenery_,
+                        bridge::kSceneryColumns},
                        eye);
   }
 }

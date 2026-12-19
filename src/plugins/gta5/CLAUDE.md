@@ -9,6 +9,7 @@ when no new pose arrives for 500 ms or F8 turns it off.
   game needs a restart); `gameplay.cc` each frame, never `WAIT`; `pose_feed`
   the bridge;
   `camera_math` anchor and angles (pure); `scripted_camera` the natives.
+- `scenery/` rays around the doorway spot, published for the host.
 - `visit/` the walk into Los Santos and back: `doorstep` (pure), `visit` (the
   natives). A new `Pose::crossings` from the host releases the camera, teleports
   the player to the anchor and draws the doorway back; walking back bumps the

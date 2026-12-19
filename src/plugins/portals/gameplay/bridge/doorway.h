@@ -10,9 +10,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "bridge/channel.h"
 #include "bridge/d3d9_transfer.h"
+#include "bridge/scenery/scenery.h"
 #include "bridge/shared_region.h"
 #include "portal/portal_math.h"
 
@@ -58,6 +60,7 @@ class BridgeDoorway {
   void SendPose(const core::View& view, const core::Vector3& player,
                 float heading);
   void TakePicture(IDirect3DDevice9* device);
+  void TakeScenery();
   bool Upload(IDirect3DDevice9* device, std::uint32_t slot);
 
   std::unique_ptr<bridge::SharedRegion> region_;
@@ -75,6 +78,10 @@ class BridgeDoorway {
   core::View picture_view_ = {};  // The camera it was rendered from.
   core::View view_ = {};          // The player's, this frame.
   portal::Anchor door_ = {};
+  bridge::SceneryMapping scenery_mapping_;
+  std::vector<core::Vector3> scenery_;  // In San Andreas.
+  std::uint32_t scans_ = 0;             // The newest taken.
+  core::Vector3 scenery_floor_ = {};    // Where it was placed.
   bool is_shown_ = false;
   bool has_logged_failure_ = false;
 };

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <vector>
 
 namespace multiverse::portal {
 namespace {
@@ -37,6 +38,8 @@ constexpr float kSceneDepth = 25.0f;
 // floor or the far side as it should.
 constexpr int kColumns = 16;
 constexpr int kRows = 48;
+// Scenery nearer the picture's camera than this, in metres, is not drawn.
+constexpr float kNearestScenery = 0.5f;
 // Closer to the doorway than this, the eye counts as this far from it.
 constexpr float kMinimumEyeDistance = 0.5f;
 
@@ -120,6 +123,14 @@ class Lookup {
     far_reach_ = (to_door + kSceneDepth) / to_door;
   }
 
+  // Where the picture shows `point`, which is drawn there.
+  [[nodiscard]] ProjectedVertex Of(const Vector3& point) const {
+    const Vector3 offset = Subtract(point, view_.position);
+    const float depth = Dot(offset, view_.forward);
+    return {point, Dot(offset, right_) * x_scale_ + depth * middle_u_,
+            -Dot(offset, view_.up) * y_scale_ + depth * middle_v_, depth};
+  }
+
   // Looked up where the eye's ray through `point` meets the scenery.
   [[nodiscard]] ProjectedVertex At(const Vector3& point) const {
     const Vector3 ray = Subtract(point, eye_);
@@ -128,11 +139,9 @@ class Lookup {
     const float floor_reach =
         is_downward ? (floor_ - eye_.z) / ray.z : far_reach_;
     const float reach = std::clamp(floor_reach, 1.0f, far_reach_);
-    const Vector3 offset =
-        Subtract(Add(eye_, Scale(ray, reach)), view_.position);
-    const float depth = Dot(offset, view_.forward);
-    return {point, Dot(offset, right_) * x_scale_ + depth * middle_u_,
-            -Dot(offset, view_.up) * y_scale_ + depth * middle_v_, depth};
+    ProjectedVertex seen = Of(Add(eye_, Scale(ray, reach)));
+    seen.position = point;
+    return seen;
   }
 
  private:
@@ -176,6 +185,96 @@ void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
     device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, kColumns * 2, strip.data(),
                             sizeof(ProjectedVertex));
   }
+}
+
+// Writes depth over the marked part of the screen: the far plane's, so that the
+// scenery can be depth tested among itself, or then the doorway's again.
+void SetDoorwayDepth(IDirect3DDevice9* device, const Portal& portal,
+                     float far_depth) {
+  D3DVIEWPORT9 port = {};
+  device->GetViewport(&port);
+  device->SetTexture(0, nullptr);
+  device->SetRenderState(D3DRS_COLORWRITEENABLE, 0);
+  device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+  device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+  device->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+  const bool is_clearing = far_depth > 0.0f;
+  if (is_clearing) {
+    const float right = static_cast<float>(port.Width);
+    const float bottom = static_cast<float>(port.Height);
+    const ScreenVertex screen[] = {{0, 0, far_depth, 1, 0, 0},
+                                   {right, 0, far_depth, 1, 0, 0},
+                                   {0, bottom, far_depth, 1, 0, 0},
+                                   {right, bottom, far_depth, 1, 0, 0}};
+    device->SetFVF(kScreenFormat);
+    device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, screen,
+                            sizeof(ScreenVertex));
+    return;
+  }
+  const std::array<Vector3, 4> corners = Corners(portal);
+  device->SetFVF(D3DFVF_XYZ);
+  device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, corners.data(),
+                          sizeof(Vector3));
+}
+
+// The triangles of the picture's scenery that lie beyond the doorway and in
+// front of the picture's camera, each corner looked up in the picture.
+std::vector<ProjectedVertex> SceneryTriangles(const Portal& portal,
+                                              const Picture& picture) {
+  const Lookup lookup(portal, picture, picture.view.position);
+  const Vector3 into = Facing(portal.host.heading);
+  const auto is_shown = [&](const Vector3& point) {
+    const bool is_beyond = Dot(Subtract(point, portal.host.floor), into) > 0.0f;
+    const float depth =
+        Dot(Subtract(point, picture.view.position), picture.view.forward);
+    const bool is_ahead = depth > kNearestScenery;
+    return is_beyond && is_ahead;
+  };
+  const auto columns = static_cast<std::size_t>(picture.columns);
+  std::vector<ProjectedVertex> triangles;
+  const auto add = [&](const std::array<std::size_t, 3>& corners) {
+    const bool is_whole = std::ranges::all_of(corners, [&](std::size_t index) {
+      return is_shown(picture.scenery[index]);
+    });
+    if (!is_whole) {
+      return;
+    }
+    for (const std::size_t index : corners) {
+      triangles.push_back(lookup.Of(picture.scenery[index]));
+    }
+  };
+  for (std::size_t i = 0; i + columns + 1 < picture.scenery.size(); ++i) {
+    const bool is_row_end = i % columns == columns - 1;
+    if (!is_row_end) {
+      add({i, i + columns, i + 1});
+      add({i + 1, i + columns, i + columns + 1});
+    }
+  }
+  return triangles;
+}
+
+// Paints the picture onto the other world's own shape, seen through the marked
+// doorway, so that it is right from wherever the eye now is.
+void ProjectOntoScenery(IDirect3DDevice9* device, const Portal& portal,
+                        const Picture& picture) {
+  const std::vector<ProjectedVertex> triangles =
+      SceneryTriangles(portal, picture);
+  if (triangles.empty()) {
+    return;
+  }
+  SetDoorwayDepth(device, portal, 1.0f);
+  device->SetFVF(kProjectedFormat);
+  device->SetTransform(D3DTS_TEXTURE0, &kIdentity);
+  SampleFrame(device, picture.frame, D3DTEXF_LINEAR);
+  device->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+  device->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+  device->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+  device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
+                               D3DTTFF_COUNT3 | D3DTTFF_PROJECTED);
+  device->DrawPrimitiveUP(D3DPT_TRIANGLELIST,
+                          static_cast<UINT>(triangles.size() / 3),
+                          triangles.data(), sizeof(ProjectedVertex));
+  SetDoorwayDepth(device, portal, 0.0f);
 }
 
 // Fixed function, with nothing that would discard or alter the guest's pixels.
@@ -237,7 +336,11 @@ void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
     device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
     device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
     MarkDoorway(device, portal);
+    // The floor and wall first, to fill what the shape leaves open.
     ProjectOntoDoorway(device, portal, picture, eye);
+    if (!picture.scenery.empty()) {
+      ProjectOntoScenery(device, portal, picture);
+    }
   });
 }
 

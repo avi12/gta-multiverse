@@ -5,6 +5,8 @@
 
 #include <d3d9.h>
 
+#include <span>
+
 #include "portal/portal_math.h"
 
 namespace multiverse::portal {
@@ -12,8 +14,13 @@ namespace multiverse::portal {
 // A frame of another world, and the camera it was rendered with, expressed in
 // the coordinates of the world it is drawn into.
 struct Picture {
-  IDirect3DTexture9* frame;
-  View view;
+  IDirect3DTexture9* frame = nullptr;
+  View view = {};
+  // The shape of that world, if known: a grid of `columns` points a row, in the
+  // coordinates of the world drawn into. Without it, the picture is taken to
+  // show a floor and a wall.
+  std::span<const Vector3> scenery;
+  int columns = 0;
 };
 
 // Call inside the host's scene after its solid geometry, with its view and
