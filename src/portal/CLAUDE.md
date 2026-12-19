@@ -22,3 +22,7 @@ Direct3D 9 device and draws the doorway into it.
 `tools\build.cmd x86-release`, `engines\build.cmd re3` and `revc`, and
 `bun run lint`. `portal_preview <out> <guest.dll> <game dir>` draws doorways
 off screen to BMP files.
+
+- A guest keeps the device states it finds when it starts and writes them back
+  every frame, so the host state it starts under must be one it can draw with
+  (`ScopedHostState` in `guest_world.cc`).
