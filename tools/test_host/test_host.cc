@@ -107,10 +107,10 @@ bool SaveTarget(IDirect3DDevice9* device, IDirect3DTexture9* target,
         path, {locked.pBits, locked.Pitch, kWidth, kHeight});
     copy->UnlockRect();
   }
-  if (copy != nullptr) {
+  if (copy) {
     copy->Release();
   }
-  if (source != nullptr) {
+  if (source) {
     source->Release();
   }
   return is_saved;
