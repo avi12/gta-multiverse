@@ -2,6 +2,10 @@
 // real guest engine behind a doorway in it, and saves views as BMP files.
 //
 // Usage: portal_preview <output dir> (<guest.dll> <game dir>)+
+//
+// A file in <output dir>\reload named like one of the game dirs' inis is copied
+// over that ini after the first views, and the views are saved again as
+// reloaded_<name>.bmp, to show what a running guest picks up.
 
 #include <d3d9.h>
 #include <windows.h>
@@ -12,6 +16,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -31,6 +36,8 @@ constexpr int kHeight = 720;
 constexpr float kStepSeconds = 1.0f / 30.0f;
 constexpr int kMaxIntroFrames = 9000;
 constexpr int kSettleFrames = 30;
+// Longer than the guests wait between looks at their inis.
+constexpr DWORD kReloadWaitMilliseconds = 1100;
 constexpr float kPedCentreHeight = 1.0f;
 // Keeps the guest's own player behind the doorway, out of the picture.
 constexpr float kDoorwayAhead = 2.0f;
@@ -236,7 +243,8 @@ void Settle(Guest& guest, const multiverse::CameraOverride& camera) {
 
 // Draws the scene from each shot and saves it. Returns how many were saved.
 int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
-              const std::vector<std::unique_ptr<Guest>>& guests) {
+              const std::vector<std::unique_ptr<Guest>>& guests,
+              const std::string& prefix) {
   int saved = 0;
   for (const Shot& shot : kShots) {
     const portal::View view = ViewOf(shot, shot.look_at);
@@ -256,9 +264,40 @@ int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
     }
     device->EndScene();
     saved +=
-        SaveBackBuffer(device, out / (std::string(shot.name) + ".bmp")) ? 1 : 0;
+        SaveBackBuffer(device, out / (prefix + shot.name + ".bmp")) ? 1 : 0;
   }
   return saved;
+}
+
+// Copies `replacement` over the ini of that name in each game folder holding
+// one. Returns whether any did.
+bool ReplaceIni(const std::filesystem::path& replacement,
+                const std::vector<std::unique_ptr<Guest>>& guests) {
+  bool is_replaced = false;
+  std::error_code error;
+  for (const auto& guest : guests) {
+    const std::filesystem::path ini =
+        guest->paths.game_directory / replacement.filename();
+    const bool is_of_this_game = std::filesystem::exists(ini, error);
+    if (is_of_this_game) {
+      is_replaced |= std::filesystem::copy_file(
+          replacement, ini, std::filesystem::copy_options::overwrite_existing,
+          error);
+    }
+  }
+  return is_replaced;
+}
+
+// Copies the replacement inis over the games' own. Returns whether any was.
+bool ReplaceInis(const std::filesystem::path& out,
+                 const std::vector<std::unique_ptr<Guest>>& guests) {
+  bool is_replaced = false;
+  std::error_code error;
+  for (const auto& entry :
+       std::filesystem::directory_iterator(out / "reload", error)) {
+    is_replaced |= ReplaceIni(entry.path(), guests);
+  }
+  return is_replaced;
 }
 
 int Run(const std::filesystem::path& out,
@@ -284,14 +323,21 @@ int Run(const std::filesystem::path& out,
     }
     across += kDoorwaySpacing;
   }
-  const int saved = SaveShots(device, out, guests);
+  int saved = SaveShots(device, out, guests, "");
+  int expected = static_cast<int>(std::size(kShots));
+  const bool is_reloading = ReplaceInis(out, guests);
+  if (is_reloading) {
+    Sleep(kReloadWaitMilliseconds);
+    saved += SaveShots(device, out, guests, "reloaded_");
+    expected += static_cast<int>(std::size(kShots));
+  }
   for (const auto& guest : guests) {
     std::printf("result %ls placement_error=%.2f\n",
                 guest->paths.engine.filename().c_str(), PlacementError(*guest));
     guest->world.Stop();
   }
   std::printf("result saved=%d\n", saved);
-  return std::cmp_equal(saved, std::size(kShots)) ? 0 : 1;
+  return saved == expected ? 0 : 1;
 }
 
 }  // namespace
