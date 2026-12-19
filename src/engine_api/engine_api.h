@@ -74,6 +74,11 @@ struct InitParams {
   uint32_t streaming_budget_mb;
 };
 
+// The longest frame a guest's clock is told about. It has to cover stalls and
+// time spent in another window: a cutscene's sound plays on through them, so a
+// shorter limit leaves its picture behind. Each engine still limits its physics.
+constexpr float kMaxStepSeconds = 30.0f;
+
 // The most doorways a guest world holds: one to each other world.
 constexpr uint32_t kMaxDoors = 2;
 

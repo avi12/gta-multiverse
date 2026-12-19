@@ -21,7 +21,6 @@ namespace multiverse::portals {
 namespace {
 
 constexpr int kGameStateInGame = 9;
-constexpr float kMaxStepSeconds = 0.1f;
 
 float SecondsSinceLastFrame(Session& session) {
   LARGE_INTEGER now = {};
@@ -32,7 +31,8 @@ float SecondsSinceLastFrame(Session& session) {
       static_cast<float>(now.QuadPart - session.last_tick.QuadPart) /
       static_cast<float>(frequency.QuadPart);
   session.last_tick = now;
-  return seconds < kMaxStepSeconds ? seconds : kMaxStepSeconds;
+  return seconds < multiverse::kMaxStepSeconds ? seconds
+                                               : multiverse::kMaxStepSeconds;
 }
 
 }  // namespace

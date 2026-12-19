@@ -29,8 +29,9 @@ namespace multiverse_guest {
 namespace {
 
 constexpr float kMillisecondsPerSecond = 1000.0f;
-// Longest step the guest simulates, so a host hitch can't explode physics.
-constexpr float kMaxStepMs = 100.0f;
+// Longest step the engine's clock takes; it clips its physics step itself.
+constexpr float kMaxStepMs =
+    multiverse::kMaxStepSeconds * kMillisecondsPerSecond;
 // The intro runs unseen, so it may run faster than the host's clock.
 constexpr float kIntroStepMs = 50.0f;
 
