@@ -80,6 +80,10 @@ void Boot(Session& session) {
   for (const auto& world : session.worlds) {
     StartGuest(*world);
   }
+  // A swapped-in DLL keeps the rows, and leaves the player where they stand.
+  if (session.hubs[kHostPlace].is_placed) {
+    return;
+  }
   PlaceHub(session, kHostPlace, kStartCentre, kStartHeading, 0.0f);
   const portal::Anchor row = session.hubs[kHostPlace].centre;
   if (sa::TeleportPlayer(Beyond(row, -kViewingDistance))) {
@@ -152,7 +156,8 @@ void PlayInHost(Session& session, float seconds) {
   const bool has_jumped = moved > kTeleportDistance;
   session.settled_frames = has_jumped ? 0 : session.settled_frames + 1;
   if (!session.has_booted) {
-    const bool is_settled_now = session.settled_frames >= kSettleFrames;
+    const bool is_settled_now = session.settled_frames >= kSettleFrames ||
+                                session.hubs[kHostPlace].is_placed;
     if (is_settled_now) {
       Boot(session);
     }
@@ -294,6 +299,37 @@ void PlayInGuest(Session& session, World& current, float seconds) {
 }
 
 }  // namespace
+
+void Close(Session& session) {
+  const bool is_away = session.inside != kHostPlace;
+  if (is_away) {
+    Abandon(session);
+  }
+  for (const auto& world : session.worlds) {
+    world->guest.Stop();
+  }
+}
+
+static_assert(kKeptRows == kMaxPlaces);
+
+void KeepRows(const Session& session, KeptRows& kept) {
+  for (std::size_t i = 0; i < kKeptRows; ++i) {
+    const Hub& hub = session.hubs[i];
+    const portal::Anchor& centre = hub.centre;
+    kept.rows[i] = {{centre.floor.x, centre.floor.y, centre.floor.z},
+                    centre.heading,
+                    hub.is_placed};
+  }
+}
+
+void RestoreRows(Session& session, const KeptRows& kept) {
+  for (std::size_t i = 0; i < kKeptRows; ++i) {
+    const KeptRows::Row& row = kept.rows[i];
+    session.hubs[i].centre = {{row.floor[0], row.floor[1], row.floor[2]},
+                              row.heading};
+    session.hubs[i].is_placed = row.is_placed;
+  }
+}
 
 IDirect3DDevice9* Device() {
   return *core::FromAddress<IDirect3DDevice9**>(sa::address::kD3D9Device);

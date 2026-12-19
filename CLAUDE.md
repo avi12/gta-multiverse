@@ -28,4 +28,7 @@ can find, change and verify anything, and check that each change leaves it so.
 - The repository holds our code and our patches, never a game's files or
   decompiled source. Never push.
 - C++ follows the Google C++ Style Guide: `bun run lint`.
-- Changes hot swap into the running game where possible.
+- Hot swap: all portal state lives in `multiverse_gameplay.dll`; engines and
+  gameplay reload in the running game. Only `multiverse_portals.asi` and
+  `gameplay_api.h` need a restart, so keep them small. Never close a running
+  game to apply a change that can swap.

@@ -1,6 +1,5 @@
-// What the portals keep across a hot swap of the gameplay DLL. The host plugin
-// owns it; the gameplay DLL works on it. Bump kSessionVersion on any change to
-// these structs or GuestWorld's members: a mismatched swap is then refused.
+// The state of the running portals, owned by the gameplay DLL. A swap starts it
+// afresh, so it may change freely.
 
 #ifndef GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_SESSION_H_
 #define GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_SESSION_H_
@@ -17,8 +16,6 @@
 #include "portal/portal_math.h"
 
 namespace multiverse::portals {
-
-constexpr std::uint32_t kSessionVersion = 5;
 
 // Worlds are numbered: San Andreas first, then the guests in `worlds` order.
 constexpr std::size_t kHostPlace = 0;
@@ -37,7 +34,6 @@ struct Hub {
   bool is_shown = false;  // Its world was drawn for a doorway this frame.
 };
 
-// Only the host adds to or frees the containers: each DLL has its own heap.
 struct Session {
   std::vector<std::unique_ptr<World>> worlds;
   std::array<Hub, kMaxPlaces> hubs = {};

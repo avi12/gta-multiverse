@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-#include <memory>
+#include <vector>
 
 #include "core/files/log.h"
 #include "core/files/shadow_copy.h"
@@ -18,13 +18,17 @@ constexpr ULONGLONG kWatchIntervalMs = 1000;
 
 struct Gameplay {
   HMODULE module = nullptr;
+  decltype(&::MultiverseGameplayStart) start = nullptr;
+  decltype(&::MultiverseGameplayStop) stop = nullptr;
   decltype(&::MultiverseGameplayFrame) frame = nullptr;
   decltype(&::MultiverseGameplayAfterWorld) after_world = nullptr;
   decltype(&::MultiverseGameplayAfterHud) after_hud = nullptr;
 };
 
 struct Host {
-  Session session;
+  std::vector<portal::GuestPaths> guests;
+  void* state = nullptr;  // The loaded gameplay DLL's own.
+  KeptRows kept = {};
   Gameplay gameplay;
   std::filesystem::path gameplay_path;
   std::filesystem::path log_path;
@@ -37,6 +41,23 @@ Host& GetHost() {
   return host;
 }
 
+template <typename Function>
+bool Find(HMODULE module, const char* name, Function& function) {
+  function = core::FunctionFrom<Function>(GetProcAddress(module, name));
+  return function != nullptr;
+}
+
+void* StartGameplay(Host& host, const Gameplay& gameplay) {
+  std::vector<GuestConfig> guests;
+  guests.reserve(host.guests.size());
+  for (const portal::GuestPaths& paths : host.guests) {
+    guests.push_back({paths.engine.c_str(), paths.game_directory.c_str(),
+                      paths.log.c_str()});
+  }
+  return gameplay.start(guests.data(), guests.size(), &host.kept,
+                        host.log_path.c_str());
+}
+
 // Replaces the running gameplay DLL; keeps the old one if the new one is bad.
 void SwapGameplay(Host& host) {
   const auto copy = core::ShadowCopy(host.gameplay_path);
@@ -45,28 +66,24 @@ void SwapGameplay(Host& host) {
     core::Log("swap: cannot load %ls", host.gameplay_path.c_str());
     return;
   }
-  const auto attach = core::FunctionFrom<decltype(&::MultiverseGameplayAttach)>(
-      GetProcAddress(module, "MultiverseGameplayAttach"));
   Gameplay next = {module};
-  next.frame = core::FunctionFrom<decltype(next.frame)>(
-      GetProcAddress(module, "MultiverseGameplayFrame"));
-  next.after_world = core::FunctionFrom<decltype(next.after_world)>(
-      GetProcAddress(module, "MultiverseGameplayAfterWorld"));
-  next.after_hud = core::FunctionFrom<decltype(next.after_hud)>(
-      GetProcAddress(module, "MultiverseGameplayAfterHud"));
   const bool is_usable =
-      attach != nullptr && next.frame != nullptr &&
-      next.after_world != nullptr && next.after_hud != nullptr &&
-      attach(kSessionVersion, sizeof(Session), host.log_path.c_str());
+      Find(module, "MultiverseGameplayStart", next.start) &&
+      Find(module, "MultiverseGameplayStop", next.stop) &&
+      Find(module, "MultiverseGameplayFrame", next.frame) &&
+      Find(module, "MultiverseGameplayAfterWorld", next.after_world) &&
+      Find(module, "MultiverseGameplayAfterHud", next.after_hud);
   if (!is_usable) {
-    core::Log("swap: gameplay needs a game restart");
+    core::Log("swap: not a gameplay DLL; keeping the old one");
     FreeLibrary(module);
     return;
   }
   if (host.gameplay.module) {
+    host.gameplay.stop(host.state, &host.kept);
     FreeLibrary(host.gameplay.module);
   }
   host.gameplay = next;
+  host.state = StartGameplay(host, next);
   core::Log("swap: gameplay loaded");
 }
 
@@ -92,21 +109,21 @@ void OnFrame() {
   Host& host = GetHost();
   Watch(host);
   if (host.gameplay.module) {
-    host.gameplay.frame(&host.session);
+    host.gameplay.frame(host.state);
   }
 }
 
 void AfterWorld() {
   Host& host = GetHost();
   if (host.gameplay.module) {
-    host.gameplay.after_world(&host.session);
+    host.gameplay.after_world(host.state);
   }
 }
 
 void AfterHud() {
   Host& host = GetHost();
   if (host.gameplay.module) {
-    host.gameplay.after_hud(&host.session);
+    host.gameplay.after_hud(host.state);
   }
 }
 
@@ -118,11 +135,7 @@ bool StartHost(const std::vector<portal::GuestPaths>& guests,
   Host& host = GetHost();
   host.gameplay_path = gameplay;
   host.log_path = log;
-  for (const portal::GuestPaths& paths : guests) {
-    auto world = std::make_unique<World>();
-    world->paths = paths;
-    host.session.worlds.push_back(std::move(world));
-  }
+  host.guests = guests;
   const bool has_frame_hook = sa::RunEveryFrame(&OnFrame);
   const bool has_scene_hook = sa::RunAfterWorldRender(&AfterWorld);
   const bool has_hud_hook = sa::RunAfterHud(&AfterHud);

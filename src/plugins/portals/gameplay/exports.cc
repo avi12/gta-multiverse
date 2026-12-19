@@ -3,6 +3,10 @@
 
 #include <windows.h>
 
+#include <memory>
+#include <span>
+#include <utility>
+
 #include "core/files/log.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/frames.h"
@@ -32,22 +36,43 @@ float SecondsSinceLastFrame(Session& session) {
 }  // namespace
 }  // namespace multiverse::portals
 
+using multiverse::portals::GuestConfig;
+using multiverse::portals::KeptRows;
 using multiverse::portals::Session;
 
-bool MultiverseGameplayAttach(std::uint32_t version, std::size_t session_size,
-                              const wchar_t* log) {
-  const bool is_compatible = version == multiverse::portals::kSessionVersion &&
-                             session_size == sizeof(Session);
-  if (is_compatible) {
-    multiverse::core::AppendLog(log);
-  }
-  return is_compatible;
+namespace {
+
+Session& StateOf(void* state) {
+  return *static_cast<Session*>(state);
 }
 
-void MultiverseGameplayFrame(Session* session) {
+}  // namespace
+
+void* MultiverseGameplayStart(const GuestConfig* guests,
+                              std::size_t guest_count, const KeptRows* kept,
+                              const wchar_t* log) {
+  multiverse::core::AppendLog(log);
+  auto session = std::make_unique<Session>();
+  for (const GuestConfig& guest : std::span(guests, guest_count)) {
+    auto world = std::make_unique<multiverse::portals::World>();
+    world->paths = {guest.engine, guest.game_directory, guest.log};
+    session->worlds.push_back(std::move(world));
+  }
+  multiverse::portals::RestoreRows(*session, *kept);
+  return session.release();
+}
+
+void MultiverseGameplayStop(void* state, KeptRows* kept) {
+  const std::unique_ptr<Session> session(&StateOf(state));
+  multiverse::portals::Close(*session);
+  multiverse::portals::KeepRows(*session, *kept);
+}
+
+void MultiverseGameplayFrame(void* state) {
   using multiverse::portals::Device;
   using multiverse::portals::kGameStateInGame;
-  const float seconds = multiverse::portals::SecondsSinceLastFrame(*session);
+  Session& session = StateOf(state);
+  const float seconds = multiverse::portals::SecondsSinceLastFrame(session);
   const bool is_outside_game =
       Device() == nullptr ||
       *multiverse::core::FromAddress<const int*>(
@@ -57,14 +82,14 @@ void MultiverseGameplayFrame(Session* session) {
   }
   multiverse::sa::GuardEscape(
       multiverse::portals::GameWindow(),
-      session->inside != multiverse::portals::kHostPlace);
-  multiverse::portals::Play(*session, seconds);
+      session.inside != multiverse::portals::kHostPlace);
+  multiverse::portals::Play(session, seconds);
 }
 
-void MultiverseGameplayAfterWorld(Session* session) {
-  multiverse::portals::DrawInHostWorld(*session);
+void MultiverseGameplayAfterWorld(void* state) {
+  multiverse::portals::DrawInHostWorld(StateOf(state));
 }
 
-void MultiverseGameplayAfterHud(Session* session) {
-  multiverse::portals::DrawOverHost(*session);
+void MultiverseGameplayAfterHud(void* state) {
+  multiverse::portals::DrawOverHost(StateOf(state));
 }
