@@ -7,7 +7,10 @@
 
 #include <d3d9.h>
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
+#include <span>
 
 #include "engine_api/engine_api.h"
 #include "portal/portal_math.h"
@@ -36,11 +39,12 @@ class GuestWorld {
   // Advances and renders one guest frame. A guest that faults is abandoned.
   void Step(float dt_seconds, const multiverse::CameraOverride& camera,
             float audio_gain, const multiverse::InputFrame* input = nullptr,
-            const Portal* exit_door = nullptr);
+            std::span<const Anchor> doors = {});
 
-  // Takes what the host has rendered so far as the picture the exit door of
-  // the next Step shows.
-  void CaptureExitPicture();
+  // What door `slot` of the next Step shows: a copy of what the host has
+  // rendered so far, or of another guest's frame.
+  void CaptureRenderTarget(std::size_t slot);
+  void CapturePicture(std::size_t slot, IDirect3DTexture9* frame);
 
   // Moves the guest's player; only meaningful once IsReady.
   void PlacePlayer(const multiverse::PlayerState& player);
@@ -70,6 +74,7 @@ class GuestWorld {
 
   bool LoadEngine(const std::filesystem::path& engine);
   bool CreateResources();
+  void CopyPicture(std::size_t slot, IDirect3DSurface9* source);
   void ReleaseResources();
 
   Exports exports_ = {};
@@ -77,8 +82,8 @@ class GuestWorld {
   IDirect3DDevice9* device_ = nullptr;
   IDirect3DTexture9* target_ = nullptr;
   IDirect3DSurface9* depth_ = nullptr;
-  IDirect3DTexture9* exit_picture_ = nullptr;
-  bool has_exit_picture_ = false;
+  std::array<IDirect3DTexture9*, multiverse::kMaxDoors> pictures_ = {};
+  std::array<bool, multiverse::kMaxDoors> has_picture_ = {};
   IDirect3DStateBlock9* host_state_ = nullptr;
   UINT width_ = 0;
   UINT height_ = 0;

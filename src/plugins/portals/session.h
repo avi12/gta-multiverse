@@ -7,9 +7,10 @@
 
 #include <windows.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "portal/guest_world.h"
@@ -17,27 +18,37 @@
 
 namespace multiverse::portals {
 
-constexpr std::uint32_t kSessionVersion = 4;
+constexpr std::uint32_t kSessionVersion = 5;
+
+// Worlds are numbered: San Andreas first, then the guests in `worlds` order.
+constexpr std::size_t kHostPlace = 0;
+constexpr std::size_t kMaxPlaces = multiverse::kMaxDoors + 1;
 
 struct World {
   portal::GuestPaths paths;
   portal::GuestWorld guest;
   std::uint64_t engine_time = 0;  // Write time of the engine DLL started.
-  std::optional<portal::Portal> door;
-  portal::Vector3 guest_player = {};  // While the player is inside.
-  bool is_visible = false;
+};
+
+// Where a world's row of doorways stands, facing the way you walk into them.
+struct Hub {
+  portal::Anchor centre = {};
+  bool is_placed = false;
+  bool is_shown = false;  // Its world was drawn for a doorway this frame.
 };
 
 // Only the host adds to or frees the containers: each DLL has its own heap.
 struct Session {
   std::vector<std::unique_ptr<World>> worlds;
-  World* inside = nullptr;
-  portal::Portal inside_door;  // Valid while `inside` is set.
-  portal::Vector3 host_player = {};
+  std::array<Hub, kMaxPlaces> hubs = {};
+  std::size_t inside = kHostPlace;     // The world the player is in.
+  portal::Vector3 last_position = {};  // Theirs, in that world.
+  float view_tan = 0.0f;  // Half the field of view, taken from San Andreas.
   LARGE_INTEGER last_tick = {};
   int settled_frames = 0;
   std::uint64_t last_engine_check = 0;  // GetTickCount64.
   bool has_booted = false;  // Tried once; a failed or faulted guest stays off.
+  bool is_hotkey_held = false;
 };
 
 }  // namespace multiverse::portals

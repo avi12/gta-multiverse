@@ -100,7 +100,11 @@ target_link_libraries(multiverse_portals PRIVATE multiverse_sa multiverse_portal
 set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 
 # The half of the portals the running game swaps in when rebuilt.
-add_library(multiverse_gameplay SHARED src/plugins/portals/gameplay.cc)
+add_library(multiverse_gameplay SHARED
+            src/plugins/portals/gameplay/exports.cc
+            src/plugins/portals/gameplay/frames.cc
+            src/plugins/portals/gameplay/places.cc
+            src/plugins/portals/gameplay/travel.cc)
 target_link_libraries(multiverse_gameplay
                       PRIVATE multiverse_sa multiverse_portal comctl32)
 

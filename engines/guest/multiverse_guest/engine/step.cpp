@@ -84,9 +84,9 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineStep(
   } else {
     state.camera.enabled = 0;
   }
-  state.has_exit_door = params->exit_door != nullptr;
-  if (state.has_exit_door) {
-    state.exit_door = *params->exit_door;
+  state.door_count = Min(params->door_count, multiverse::kMaxDoors);
+  for (uint32_t i_door = 0; i_door < state.door_count; ++i_door) {
+    state.doors[i_door] = params->doors[i_door];
   }
   const bool is_in_intro = !state.intro.IsFinished();
   const multiverse::InputFrame* intro_input = state.intro.NextInput();

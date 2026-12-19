@@ -27,8 +27,8 @@ struct EngineState {
   uint32_t width;
   uint32_t height;
   multiverse::CameraOverride camera;
-  multiverse::ExitDoor exit_door;  // Valid while `has_exit_door`.
-  bool has_exit_door;
+  multiverse::ExitDoor doors[multiverse::kMaxDoors];
+  uint32_t door_count;
   float audio_gain;
   // This guest's own: several guests share one OpenAL library.
   ALCcontext* audio_context;

@@ -21,11 +21,11 @@ bool MultiverseGuestIsPortalView() {
   return multiverse_guest::State().camera.enabled != 0;
 }
 
-// Called by Idle() once the world is drawn, before the HUD: puts the doorway
-// back to the host into the scene, hidden by whatever stands in front of it.
+// Called by Idle() once the world is drawn, before the HUD: puts the doorways
+// to the other worlds into the scene, hidden by whatever stands in front of it.
 void MultiverseGuestAfterWorld() {
   const multiverse_guest::EngineState& state = multiverse_guest::State();
-  const bool is_without_door = !state.has_exit_door;
+  const bool is_without_door = state.door_count == 0;
   if (is_without_door) {
     return;
   }
@@ -40,7 +40,9 @@ void MultiverseGuestAfterWorld() {
       window->x / window->y,
       RwCameraGetNearClipPlane(camera),
       RwCameraGetFarClipPlane(camera)};
-  multiverse_guest::DrawExitDoor(state.device, state.exit_door, scene);
+  for (uint32_t i_door = 0; i_door < state.door_count; ++i_door) {
+    multiverse_guest::DrawExitDoor(state.device, state.doors[i_door], scene);
+  }
 }
 
 // Called by CCamera::Process after it has placed the camera.

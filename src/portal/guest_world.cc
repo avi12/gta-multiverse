@@ -1,6 +1,6 @@
 #include "portal/guest_world.h"
 
-#include <numbers>
+#include <algorithm>
 #include <string>
 
 #include "core/files/log.h"
@@ -101,9 +101,13 @@ bool GuestWorld::CreateResources() {
          SUCCEEDED(device_->CreateDepthStencilSurface(
              width_, height_, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE,
              &depth_, nullptr)) &&
-         SUCCEEDED(device_->CreateTexture(
-             width_, height_, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
-             D3DPOOL_DEFAULT, &exit_picture_, nullptr)) &&
+         std::ranges::all_of(
+             pictures_,
+             [this](IDirect3DTexture9*& picture) {
+               return SUCCEEDED(device_->CreateTexture(
+                   width_, height_, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
+                   D3DPOOL_DEFAULT, &picture, nullptr));
+             }) &&
          SUCCEEDED(device_->CreateStateBlock(D3DSBT_ALL, &host_state_));
 }
 
@@ -117,11 +121,13 @@ void GuestWorld::ReleaseResources() {
   if (target_) {
     target_->Release();
   }
-  if (exit_picture_) {
-    exit_picture_->Release();
+  for (IDirect3DTexture9*& picture : pictures_) {
+    if (picture) {
+      picture->Release();
+    }
+    picture = nullptr;
   }
-  exit_picture_ = nullptr;
-  has_exit_picture_ = false;
+  has_picture_ = {};
   host_state_ = nullptr;
   depth_ = nullptr;
   target_ = nullptr;
@@ -168,7 +174,7 @@ bool GuestWorld::Start(const GuestPaths& paths, HWND window,
 void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
                       float audio_gain, const multiverse::InputFrame* input,
-                      const Portal* exit_door) {
+                      std::span<const Anchor> doors) {
   if (!is_running_) {
     return;
   }
@@ -179,17 +185,20 @@ void GuestWorld::Step(float dt_seconds,
   step.camera = &camera;
   step.input = input;
   step.audio_gain = audio_gain;
-  multiverse::ExitDoor way_out = {};
-  const bool has_exit_door = exit_door != nullptr && has_exit_picture_;
-  if (has_exit_door) {
-    const Anchor& anchor = exit_door->guest;
-    way_out = {{anchor.floor.x, anchor.floor.y, anchor.floor.z},
-               anchor.heading + std::numbers::pi_v<float>,
-               exit_door->width,
-               exit_door->height,
-               exit_picture_};
-    step.exit_door = &way_out;
+  std::array<multiverse::ExitDoor, multiverse::kMaxDoors> ways = {};
+  const std::size_t door_count = std::min(doors.size(), ways.size());
+  for (std::size_t i_door = 0; i_door < door_count; ++i_door) {
+    if (!has_picture_[i_door]) {
+      continue;
+    }
+    const Anchor& anchor = doors[i_door];
+    ways[step.door_count++] = {{anchor.floor.x, anchor.floor.y, anchor.floor.z},
+                               anchor.heading,
+                               kDoorwayWidth,
+                               kDoorwayHeight,
+                               pictures_[i_door]};
   }
+  step.doors = ways.data();
   const ScopedHostState host(device_, host_state_);
   if (!Guarded([&] {
         return exports_.step(&step);
@@ -200,24 +209,35 @@ void GuestWorld::Step(float dt_seconds,
   }
 }
 
-void GuestWorld::CaptureExitPicture() {
-  if (!is_running_) {
-    return;
-  }
+void GuestWorld::CaptureRenderTarget(std::size_t slot) {
   IDirect3DSurface9* shown = nullptr;
-  IDirect3DSurface9* picture = nullptr;
-  const bool has_surfaces =
-      SUCCEEDED(device_->GetRenderTarget(0, &shown)) &&
-      SUCCEEDED(exit_picture_->GetSurfaceLevel(0, &picture));
-  if (has_surfaces) {
-    has_exit_picture_ = SUCCEEDED(
-        device_->StretchRect(shown, nullptr, picture, nullptr, D3DTEXF_NONE));
-  }
-  if (picture) {
-    picture->Release();
-  }
-  if (shown) {
+  const bool has_target =
+      is_running_ && SUCCEEDED(device_->GetRenderTarget(0, &shown));
+  if (has_target) {
+    CopyPicture(slot, shown);
     shown->Release();
+  }
+}
+
+void GuestWorld::CapturePicture(std::size_t slot, IDirect3DTexture9* frame) {
+  IDirect3DSurface9* shown = nullptr;
+  const bool has_frame = is_running_ && frame != nullptr &&
+                         SUCCEEDED(frame->GetSurfaceLevel(0, &shown));
+  if (has_frame) {
+    CopyPicture(slot, shown);
+    shown->Release();
+  }
+}
+
+void GuestWorld::CopyPicture(std::size_t slot, IDirect3DSurface9* source) {
+  IDirect3DSurface9* picture = nullptr;
+  const bool has_surface =
+      slot < pictures_.size() &&
+      SUCCEEDED(pictures_[slot]->GetSurfaceLevel(0, &picture));
+  if (has_surface) {
+    has_picture_[slot] = SUCCEEDED(
+        device_->StretchRect(source, nullptr, picture, nullptr, D3DTEXF_NONE));
+    picture->Release();
   }
 }
 
