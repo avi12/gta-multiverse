@@ -12,7 +12,6 @@
 #include "bridge/protocol.h"
 #include "bridge/region_name.h"
 #include "core/files/log.h"
-#include "core/keys.h"
 #include "portal/portal_renderer.h"
 
 namespace multiverse::portals {
@@ -24,7 +23,6 @@ constexpr std::uint64_t kPictureLifeMs = 2000;
 constexpr float kFarPlane = 1000.0f;
 // The peer's camera is never lower than this above the doorway floor, in metres.
 constexpr float kLowestCamera = 0.5f;
-constexpr float kLevelStep = 0.2f;  // Metres a press.
 // How much wider than the player's the peer's camera sees, so a picture still
 // covers the doorway after the player's camera has turned on.
 constexpr float kViewMargin = 1.3f;
@@ -100,31 +98,12 @@ bool BridgeDoorway::Connect() {
   return true;
 }
 
-void BridgeDoorway::LevelOnHotkeys() {
-  DWORD front = 0;
-  GetWindowThreadProcessId(GetForegroundWindow(), &front);
-  const bool is_focused = front == GetCurrentProcessId();
-  const bool is_up = core::IsKeyHeld(GetAsyncKeyState(VK_PRIOR));
-  const bool is_down = core::IsKeyHeld(GetAsyncKeyState(VK_NEXT));
-  const bool is_either = is_focused && (is_up || is_down);
-  const bool is_new_press = is_either && !is_level_key_held_;
-  is_level_key_held_ = is_either;
-  if (!is_new_press) {
-    return;
-  }
-  // Raising the ground seen is lowering the camera that sees it.
-  level_ += is_up ? -kLevelStep : kLevelStep;
-  core::Log("bridge: camera level %+.1f m", level_);
-}
-
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
   // Over the player, so it does not swing around them with the camera: a
   // picture arrives late, and only a turn can be made up for exactly. At the
   // camera's height, so that the two worlds' ground stays level.
-  LevelOnHotkeys();
-  const float height =
-      std::max(view.position.z + level_, door_.floor.z + kLowestCamera);
+  const float height = std::max(view.position.z, door_.floor.z + kLowestCamera);
   const core::View from = {{player.x, player.y, height},
                            view.forward,
                            view.up,
