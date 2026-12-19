@@ -11,3 +11,4 @@
 | `large_address/` | lets the 32-bit game use 4 GB |
 | `rtx/`, `classics/` | RTX Remix copies (their own `CLAUDE.md`) |
 | `bridge_test/` | checks the cross-process frame bridge in `src/bridge` |
+| `gta5/` | builds the GTA V plugin (x64; needs the SDK in `build/scripthookv`) |

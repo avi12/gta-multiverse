@@ -1,0 +1,17 @@
+@echo off
+rem Build multiverse_gta5.asi (x64). Usage: tools\gta5\build.cmd
+rem Script Hook V's SDK is not ours to commit: unpack it to build\scripthookv\sdk.
+setlocal
+set "R=%~dp0..\.."
+if not exist "%R%\build\scripthookv\sdk\inc\main.h" (
+  echo Script Hook V SDK is missing: build\scripthookv\sdk
+  exit /b 1
+)
+set "VS=%ProgramFiles(x86)%\Microsoft Visual Studio\18\BuildTools"
+call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
+if not exist "%R%\build\gta5" mkdir "%R%\build\gta5"
+cl /nologo /LD /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /D_CRT_SECURE_NO_WARNINGS /I "%R%\src" ^
+  /external:W0 /external:I "%R%\build\scripthookv\sdk\inc" ^
+  "%R%\src\plugins\gta5\probe.cc" "%R%\src\core\files\log.cc" ^
+  /Fo"%R%\build\gta5\\" /Fe"%R%\build\gta5\multiverse_gta5.asi" ^
+  /link "%R%\build\scripthookv\sdk\lib\ScriptHookV.lib" user32.lib
