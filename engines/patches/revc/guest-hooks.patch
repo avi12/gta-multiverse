@@ -11,7 +11,7 @@ index e8689b3..d009d43 100644
 +    add_subdirectory("${MULTIVERSE_LIBRW_DIR}" "${CMAKE_BINARY_DIR}/librw")
  else()
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 6c8ab28..fe3d46f 100644
+index 6c8ab28..1006b28 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -22,5 +22,29 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
@@ -23,7 +23,7 @@ index 6c8ab28..fe3d46f 100644
 +set(MULTIVERSE_DIR "${PROJECT_SOURCE_DIR}/../../.." CACHE PATH "gta-multiverse repository")
 +
 +if(${PROJECT}_MULTIVERSE_GUEST)
-+    file(GLOB MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
++    file(GLOB_RECURSE MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
 +    set(MULTIVERSE_SHARED_SOURCES
 +        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
 +        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")

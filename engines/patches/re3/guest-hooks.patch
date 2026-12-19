@@ -1,5 +1,5 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index c81873f..9904bed 100644
+index c81873f..0ea3e2e 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -22,5 +22,29 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
@@ -11,7 +11,7 @@ index c81873f..9904bed 100644
 +set(MULTIVERSE_DIR "${PROJECT_SOURCE_DIR}/../../.." CACHE PATH "gta-multiverse repository")
 +
 +if(${PROJECT}_MULTIVERSE_GUEST)
-+    file(GLOB MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
++    file(GLOB_RECURSE MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
 +    set(MULTIVERSE_SHARED_SOURCES
 +        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
 +        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")
