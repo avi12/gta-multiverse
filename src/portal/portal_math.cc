@@ -36,7 +36,42 @@ void Store(const Vector3& vector, float* out) {
   out[2] = vector.z;
 }
 
+Vector3 Load(const float* values) {
+  return {values[0], values[1], values[2]};
+}
+
+Vector3 Carry(const Anchor& from, const Anchor& to, const Vector3& point) {
+  const Vector3 offset =
+      Turn(Subtract(point, from.floor), to.heading - from.heading);
+  return {to.floor.x + offset.x, to.floor.y + offset.y, to.floor.z + offset.z};
+}
+
+multiverse::PlayerState Carry(const Anchor& from, const Anchor& to,
+                              const multiverse::PlayerState& player) {
+  const float turn = to.heading - from.heading;
+  multiverse::PlayerState carried = player;
+  Store(Carry(from, to, Load(player.position)), carried.position);
+  Store(Carry(from, to, Load(player.camera_position)), carried.camera_position);
+  Store(Turn(Load(player.camera_forward), turn), carried.camera_forward);
+  carried.heading = player.heading + turn;
+  return carried;
+}
+
 }  // namespace
+
+float HeadingOf(const Vector3& direction) {
+  return std::atan2(-direction.x, direction.y);
+}
+
+multiverse::PlayerState ToGuest(const Portal& portal,
+                                const multiverse::PlayerState& host) {
+  return Carry(portal.host, portal.guest, host);
+}
+
+multiverse::PlayerState ToHost(const Portal& portal,
+                               const multiverse::PlayerState& guest) {
+  return Carry(portal.guest, portal.host, guest);
+}
 
 Vector3 Facing(float heading) {
   return {-std::sin(heading), std::cos(heading), 0.0f};

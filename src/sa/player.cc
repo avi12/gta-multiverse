@@ -24,6 +24,20 @@ void* LocalPlayer() {
       kLocalPlayer);
 }
 
+float* MoveBlend() {
+  const auto* player = static_cast<const char*>(LocalPlayer());
+  if (!player) {
+    return nullptr;
+  }
+  auto* data = *core::FromAddress<char* const*>(core::AddressOf(player) +
+                                                address::kPedPlayerDataOffset);
+  if (!data) {
+    return nullptr;
+  }
+  return core::FromAddress<float*>(core::AddressOf(data) +
+                                   address::kPlayerDataMoveBlendOffset);
+}
+
 }  // namespace
 
 Vector3 PlayerPosition() {
@@ -53,9 +67,19 @@ bool TeleportPlayer(const Vector3& position) {
 }
 
 bool TurnPlayer(float radians) {
+  if (!LocalPlayer()) {
+    return false;
+  }
+  SetPlayerHeading(radians);
+  core::FromAddress<CameraBehindFn>(address::kCameraBehindPlayer)(
+      core::FromAddress<void*>(address::kTheCamera));
+  return true;
+}
+
+void SetPlayerHeading(float radians) {
   auto* player = static_cast<std::uint8_t*>(LocalPlayer());
   if (!player) {
-    return false;
+    return;
   }
   core::FromAddress<SetHeadingFn>(address::kPlaceableSetHeading)(player,
                                                                  radians);
@@ -63,9 +87,17 @@ bool TurnPlayer(float radians) {
                              address::kPedHeadingCurrentOffset) = radians;
   *core::FromAddress<float*>(core::AddressOf(player) +
                              address::kPedHeadingGoalOffset) = radians;
-  core::FromAddress<CameraBehindFn>(address::kCameraBehindPlayer)(
-      core::FromAddress<void*>(address::kTheCamera));
-  return true;
+}
+
+float PlayerGait() {
+  const float* blend = MoveBlend();
+  return blend ? *blend : 0.0f;
+}
+
+void SetPlayerGait(float gait) {
+  if (float* blend = MoveBlend()) {
+    *blend = gait;
+  }
 }
 
 std::optional<float> GroundHeight(const Vector3& position) {

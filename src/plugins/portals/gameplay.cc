@@ -84,7 +84,25 @@ Vector3 Beyond(const portal::Anchor& anchor, float metres) {
 }
 
 multiverse::PlayerState Pose(const Vector3& position, float heading) {
-  return {{position.x, position.y, position.z}, heading};
+  return {.position = {position.x, position.y, position.z}, .heading = heading};
+}
+
+// CJ and the camera on them, as they are this frame.
+multiverse::PlayerState HostPlayer(const core::View& view) {
+  multiverse::PlayerState player =
+      Pose(sa::PlayerPosition(), sa::PlayerHeading());
+  player.gait = sa::PlayerGait();
+  player.camera_position[0] = view.position.x;
+  player.camera_position[1] = view.position.y;
+  player.camera_position[2] = view.position.z;
+  player.camera_forward[0] = view.forward.x;
+  player.camera_forward[1] = view.forward.y;
+  player.camera_forward[2] = view.forward.z;
+  return player;
+}
+
+Vector3 PositionOf(const multiverse::PlayerState& player) {
+  return {player.position[0], player.position[1], player.position[2]};
 }
 
 // The host side of doorway `index` of `count`, side by side across the road.
@@ -127,30 +145,44 @@ portal::Portal MakeDoor(const Session& session, std::size_t index,
   return door;
 }
 
-void Enter(Session& session, World& world, const portal::Portal& door) {
-  const portal::Anchor& guest = door.guest;
+void Enter(Session& session, World& world, const portal::Portal& door,
+           const core::View& view) {
+  const multiverse::PlayerState arrival =
+      portal::ToGuest(door, HostPlayer(view));
   session.inside_door = door;
-  world.guest_player = Beyond(guest, kArrivalBeyond);
-  world.guest.PlacePlayer(Pose(world.guest_player, guest.heading));
+  world.guest_player = PositionOf(arrival);
+  world.guest.PlacePlayer(arrival);
   session.inside = &world;
   sa::FreezePlayer(true);
   core::Log("player entered %ls", world.paths.engine.filename().c_str());
 }
 
-// Puts CJ back before the doorway, facing away from it.
-void Leave(Session& session) {
+// Brings CJ out of the doorway as the guest's player went into it.
+void Leave(Session& session, const multiverse::PlayerState& guest_player) {
   World& world = *session.inside;
-  const portal::Anchor& guest = session.inside_door.guest;
+  const portal::Portal& door = session.inside_door;
+  const multiverse::PlayerState out = portal::ToHost(door, guest_player);
+  const portal::Anchor& guest = door.guest;
   world.guest.PlacePlayer(Pose(Beyond(guest, -kWaitingBefore), guest.heading));
-  const Vector3 back = Beyond(session.inside_door.host, -kReturnBefore);
   sa::FreezePlayer(false);
-  if (sa::TeleportPlayer({back.x, back.y, back.z})) {
-    sa::TurnPlayer(session.inside_door.host.heading +
-                   std::numbers::pi_v<float>);
+  const Vector3 back = PositionOf(out);
+  if (sa::TeleportPlayer(back)) {
+    const Vector3 look = {out.camera_forward[0], out.camera_forward[1],
+                          out.camera_forward[2]};
+    sa::TurnPlayer(portal::HeadingOf(look));
+    sa::SetPlayerHeading(out.heading);
+    sa::SetPlayerGait(out.gait);
   }
   session.host_player = back;
   session.inside = nullptr;
   core::Log("player left %ls", world.paths.engine.filename().c_str());
+}
+
+// The player of a guest that has stopped: put back before the doorway.
+void Abandon(Session& session) {
+  const portal::Anchor& guest = session.inside_door.guest;
+  Leave(session, Pose(Beyond(guest, -kReturnBefore),
+                      guest.heading + std::numbers::pi_v<float>));
 }
 
 // One frame with the player in a guest world: their input drives it, and
@@ -161,7 +193,7 @@ void PlayInside(Session& session, float seconds) {
   const multiverse::InputFrame input = sa::ReadInput(GameWindow());
   world.guest.Step(seconds, {}, 1.0f, &input);
   if (!world.guest.IsRunning()) {
-    Leave(session);
+    Abandon(session);
     return;
   }
   multiverse::PlayerState player = {};
@@ -174,7 +206,7 @@ void PlayInside(Session& session, float seconds) {
   way_back.heading += std::numbers::pi_v<float>;
   if (portal::Crossed(way_back, session.inside_door.width, world.guest_player,
                       now)) {
-    Leave(session);
+    Leave(session, player);
     return;
   }
   world.guest_player = now;
@@ -211,10 +243,10 @@ void PlayOutside(Session& session, float seconds) {
     }
     const portal::Portal door = *world.door;
     const bool has_walked_through =
-        !has_jumped &&
+        !has_jumped && view &&
         portal::Crossed(door.host, door.width, before, session.host_player);
     if (has_walked_through) {
-      Enter(session, world, door);
+      Enter(session, world, door, *view);
       return;
     }
     const bool is_door_hidden = !view || !portal::IsInFront(door, *view) ||

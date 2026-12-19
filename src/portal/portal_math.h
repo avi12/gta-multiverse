@@ -31,8 +31,9 @@ struct Portal {
   float height = kDoorwayHeight;
 };
 
-// The unit vector a heading faces.
+// The unit vector a heading faces, and the heading of a direction.
 Vector3 Facing(float heading);
+float HeadingOf(const Vector3& direction);
 
 // The anchor `metres` in front of a player, on the ground under their feet.
 Anchor DoorwayAhead(const multiverse::PlayerState& player, float metres,
@@ -51,6 +52,12 @@ std::array<Vector3, 4> Corners(const Portal& portal);
 // side of it, from where it can be seen.
 bool IsInFront(const Portal& portal, const View& view);
 float Distance(const Portal& portal, const View& view);
+
+// The same player, as they stand relative to the other side of the doorway.
+multiverse::PlayerState ToGuest(const Portal& portal,
+                                const multiverse::PlayerState& host);
+multiverse::PlayerState ToHost(const Portal& portal,
+                               const multiverse::PlayerState& guest);
 
 // The guest camera that shows what `view` would see through the doorway.
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view);

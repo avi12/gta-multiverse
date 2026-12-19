@@ -17,7 +17,7 @@
 
 namespace multiverse::portals {
 
-constexpr std::uint32_t kSessionVersion = 1;
+constexpr std::uint32_t kSessionVersion = 2;
 
 struct World {
   portal::GuestPaths paths;

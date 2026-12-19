@@ -23,7 +23,7 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 4;
+constexpr uint32_t kEngineApiVersion = 5;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -83,10 +83,15 @@ struct StepParams {
   float audio_gain;  // 0..1, set from the distance to the portal.
 };
 
-// Where the guest's player stands, in the guest world's coordinates.
+// The guest's player and the camera following them, in the guest world's
+// coordinates: what has to carry over for a walk through a portal to feel
+// unbroken.
 struct PlayerState {
   float position[3];
   float heading;  // Radians; 0 faces north, counter-clockwise.
+  float gait;     // 0 standing, 1 walking, 2 running; between them, a blend.
+  float camera_position[3];
+  float camera_forward[3];
 };
 
 }  // namespace multiverse
@@ -109,7 +114,7 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     multiverse::PlayerState* player);
 
 // Moves a ready guest's player (and any vehicle they drive) to `player`, facing
-// its heading, with the camera behind them.
+// its heading, already moving at its gait and seen from its camera.
 MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
     const multiverse::PlayerState* player);
 

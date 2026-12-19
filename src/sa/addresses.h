@@ -173,6 +173,10 @@ inline constexpr int kEntityTeleportVtableSlot = 14;
 inline constexpr Address kPlaceableSetHeading = 0x43E0C0;
 inline constexpr int kPedHeadingCurrentOffset = 0x558;
 inline constexpr int kPedHeadingGoalOffset = 0x55C;
+// CPed::m_pPlayerData and CPlayerData::m_fMoveBlendRatio (sdk): 0 standing,
+// 1 walking, 2 running.
+inline constexpr int kPedPlayerDataOffset = 0x480;
+inline constexpr int kPlayerDataMoveBlendOffset = 0x14;
 // float CWorld::FindGroundZFor3DCoord(x, y, z, bool* found, CEntity**)
 // (sdk CWorld.cpp).
 inline constexpr Address kFindGroundZFor3DCoord = 0x5696C0;

@@ -17,10 +17,14 @@
 #include <cstring>
 #include <memory>
 
+#include "AnimBlendAssociation.h"
+#include "AnimManager.h"
 #include "Camera.h"
 #include "DMAudio.h"
 #include "Draw.h"
 #include "Frontend.h"
+#include "General.h"
+#include "RpAnimBlend.h"
 #include "World.h"
 #include "engine_api/engine_api.h"
 #include <AL/alc.h>
@@ -53,6 +57,8 @@ constexpr float kMillisecondsPerSecond = 1000.0f;
 constexpr float kMaxStepMs = 100.0f;
 // The intro runs unseen, so it may run faster than the host's clock.
 constexpr float kIntroStepMs = 50.0f;
+// A blend rate that finishes within one frame.
+constexpr float kInstantBlend = 1000.0f;
 
 struct EngineState {
   bool is_running;
@@ -126,6 +132,71 @@ void BindTarget() {
   const EngineState& state = State();
   rw::d3d::setExternalTarget(state.color, state.depth, state.width,
                              state.height);
+}
+
+void Store(const CVector& vector, float* out) {
+  out[0] = vector.x;
+  out[1] = vector.y;
+  out[2] = vector.z;
+}
+
+CVector Load(const float* values) {
+  return {values[0], values[1], values[2]};
+}
+
+void FadeOut(RpClump* clump, AnimationId animation) {
+  CAnimBlendAssociation* playing =
+      RpAnimBlendClumpGetAssociation(clump, animation);
+  const bool is_absent = playing == nullptr;
+  if (is_absent) {
+    return;
+  }
+  playing->flags |= ASSOC_DELETEFADEDOUT;
+  playing->blendDelta = -kInstantBlend;
+}
+
+// Puts the ped straight into its walk or run cycle. Left to itself the game
+// starts from idle with a first-step animation, which reads as a stop.
+void StartMoving(CPlayerPed* ped, float gait) {
+  constexpr float kRunningGait = 2.0f;
+  constexpr float kWalkingGait = 1.0f;
+  const float pace = Min(gait, kRunningGait);
+  ped->m_fMoveSpeed = pace;
+  const bool is_standing = pace <= 0.0f;
+  if (is_standing) {
+    return;
+  }
+  RpClump* clump = ped->GetClump();
+  FadeOut(clump, ANIM_STD_IDLE);
+  FadeOut(clump, ANIM_STD_STARTWALK);
+  CAnimBlendAssociation* walk = CAnimManager::BlendAnimation(
+      clump, ped->m_animGroup, ANIM_STD_WALK, kInstantBlend);
+  CAnimBlendAssociation* run = CAnimManager::BlendAnimation(
+      clump, ped->m_animGroup, ANIM_STD_RUN, kInstantBlend);
+  const float running = Max(pace - kWalkingGait, 0.0f);
+  walk->blendAmount = 1.0f - running;
+  walk->blendDelta = 0.0f;
+  walk->SetRun();
+  run->blendAmount = running;
+  run->blendDelta = 0.0f;
+  run->SetRun();
+  const bool is_running_pace = pace > kWalkingGait;
+  ped->m_nMoveState = is_running_pace ? PEDMOVE_RUN : PEDMOVE_WALK;
+}
+
+// Hands the follow camera its viewpoint; it carries on from there.
+void PlaceCamera(const multiverse::PlayerState& player) {
+  CCam& cam = TheCamera.Cams[TheCamera.ActiveCam];
+  const CVector front = Load(player.camera_forward);
+  const bool has_no_view = front.MagnitudeSqr() == 0.0f;
+  if (has_no_view) {
+    return;
+  }
+  cam.Source = Load(player.camera_position);
+  cam.Front = front;
+  cam.Beta = CGeneral::GetATanOfXY(front.x, front.y);
+  cam.Alpha = Asin(front.z);
+  cam.ResetStatics = false;
 }
 
 }  // namespace
@@ -281,6 +352,11 @@ MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     player->position[1] = position.y;
     player->position[2] = position.z;
     player->heading = FindPlayerHeading();
+    const CPlayerPed* ped = FindPlayerPed();
+    player->gait = ped->m_fMoveSpeed;
+    const CCam& cam = TheCamera.Cams[TheCamera.ActiveCam];
+    multiverse_guest::Store(cam.Source, player->camera_position);
+    multiverse_guest::Store(cam.Front, player->camera_forward);
   }
   return true;
 }
@@ -303,8 +379,11 @@ MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
     ped->m_fRotationDest = player->heading;
     ped->SetHeading(player->heading);
   }
-  TheCamera.RestoreWithJumpCut();
-  TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
+  const bool is_on_foot = FindPlayerVehicle() == nullptr;
+  if (is_on_foot) {
+    multiverse_guest::StartMoving(ped, player->gait);
+  }
+  multiverse_guest::PlaceCamera(*player);
 }
 
 MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice() {

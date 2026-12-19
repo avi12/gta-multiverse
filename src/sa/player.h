@@ -24,6 +24,13 @@ bool TeleportPlayer(const Vector3& position);
 // the camera behind them.
 bool TurnPlayer(float radians);
 
+// Turns the player only, leaving the camera where it is.
+void SetPlayerHeading(float radians);
+
+// How fast the player is going: 0 standing, 1 walking, 2 running.
+float PlayerGait();
+void SetPlayerGait(float gait);
+
 // Height of the first surface at or below `position`, if its collision is
 // loaded.
 std::optional<float> GroundHeight(const Vector3& position);
