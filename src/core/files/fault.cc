@@ -39,15 +39,19 @@ void LogSource(Address address) {
 
 }  // namespace
 
+HMODULE ModuleAt(Address address) {
+  HMODULE module = nullptr;
+  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                     FromAddress<LPCWSTR>(address), &module);
+  return module;
+}
+
 void LogFault(const EXCEPTION_RECORD& fault) {
   const Address address = AddressOf(fault.ExceptionAddress);
-  HMODULE module = nullptr;
+  const HMODULE module = ModuleAt(address);
   std::array<wchar_t, MAX_PATH> path = {};
-  const bool is_in_module =
-      GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         FromAddress<LPCWSTR>(address), &module) != FALSE;
-  if (is_in_module) {
+  if (module) {
     GetModuleFileNameW(module, path.data(), MAX_PATH);
   }
   Log("fault: code %08lX in %ls+0x%X", fault.ExceptionCode, path.data(),

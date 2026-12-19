@@ -83,7 +83,8 @@ target_link_libraries(multiverse_sa PUBLIC multiverse_core)
 # run unseen. Off for release builds.
 option(MULTIVERSE_TEST_HARNESS "Build the test harness into plugins" OFF)
 if(MULTIVERSE_TEST_HARNESS)
-  target_sources(multiverse_sa PRIVATE src/sa/testing/test_harness.cc)
+  target_sources(multiverse_sa PRIVATE src/sa/testing/exception_log.cc
+                                       src/sa/testing/test_harness.cc)
   target_compile_definitions(multiverse_sa PUBLIC MULTIVERSE_TEST_HARNESS)
   target_link_libraries(multiverse_sa PRIVATE psapi)
 endif()
