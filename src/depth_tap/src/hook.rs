@@ -28,6 +28,11 @@ const SCREEN_WIDTH: u64 = 1920;
 /// Pixel or compute shaders reading.
 const SHADER_READ: i32 = 0xC0;
 
+/// Scene depth runs from 1 at the near plane down to 0 at the sky. Other
+/// passes are cleared to 1, or hold next to nothing.
+const CLEARED: f32 = 0.999;
+/// Points each way that are looked at to tell which pass an image is.
+const PROBES: usize = 8;
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static FRAME_ID: AtomicU64 = AtomicU64::new(0);
 /// The widest screen-sized depth seen: smaller images are other passes, and a
@@ -67,6 +72,21 @@ fn finished(barrier: &D3D12_RESOURCE_BARRIER) -> Option<(&ID3D12Resource, D3D12_
     is_screen.then_some((resource, change.StateAfter))
 }
 
+/// Whether an image reads as the scene's own depth.
+fn is_scene(sample: &dyn Fn(usize, usize) -> f32) -> bool {
+    let mut filled = 0;
+    for index in 0..PROBES * PROBES {
+        let x = (index % PROBES) * WIDTH / PROBES + WIDTH / PROBES / 2;
+        let y = (index / PROBES) * HEIGHT / PROBES + HEIGHT / PROBES / 2;
+        let depth = sample(x, y);
+        if depth >= CLEARED {
+            return false;
+        }
+        filled += usize::from(depth > 0.0);
+    }
+    filled >= PROBES * PROBES / 4
+}
+
 /// Publishes the oldest copy, then records the new one in its place.
 fn take(
     block: &Block,
@@ -82,8 +102,7 @@ fn take(
     let slot = cell.lock().unwrap_or_else(PoisonError::into_inner).take();
     if let Some(slot) = &slot {
         slot.read(WIDTH, HEIGHT, |sample| {
-            // Images the scene was not drawn into are mostly empty.
-            let is_drawn = sample(WIDTH / 2, HEIGHT - 1) > 0.0;
+            let is_drawn = is_scene(&sample);
             if is_drawn {
                 block.publish(slot.frame_id, sample);
             }
