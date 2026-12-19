@@ -106,6 +106,14 @@ impl Slot {
         }))
     }
 
+    /// Whether this buffer was made for images of `source`'s size.
+    pub(crate) fn fits(&self, source: &ID3D12Resource) -> bool {
+        // SAFETY: the resource is alive.
+        let desc = unsafe { source.GetDesc() };
+        let size = self.footprint.Footprint;
+        u64::from(size.Width) == desc.Width && size.Height == desc.Height
+    }
+
     /// Records a copy of `source`, which is in `state`, onto `list`.
     pub(crate) fn record(
         &self,

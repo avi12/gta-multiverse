@@ -30,6 +30,9 @@ const SHADER_READ: i32 = 0xC0;
 
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static FRAME_ID: AtomicU64 = AtomicU64::new(0);
+/// The widest screen-sized depth seen: smaller images are other passes, and a
+/// buffer made for one would overflow with a larger one.
+static WIDEST: AtomicU64 = AtomicU64::new(SCREEN_WIDTH);
 static COPIES: AtomicUsize = AtomicUsize::new(0);
 static SLOTS: [Mutex<Option<Slot>>; RING] = [const { Mutex::new(None) }; RING];
 
@@ -58,7 +61,7 @@ fn finished(barrier: &D3D12_RESOURCE_BARRIER) -> Option<(&ID3D12Resource, D3D12_
     let resource = change.pResource.as_ref()?;
     // SAFETY: a resource named by a barrier is alive while it is recorded.
     let desc = unsafe { resource.GetDesc() };
-    let is_screen = desc.Width >= SCREEN_WIDTH
+    let is_screen = desc.Width >= WIDEST.fetch_max(desc.Width, Ordering::Relaxed)
         && desc.Format == DXGI_FORMAT_R32G8X24_TYPELESS
         && desc.Flags.0 & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL.0 != 0;
     is_screen.then_some((resource, change.StateAfter))
@@ -86,7 +89,9 @@ fn take(
             }
         });
     }
-    let slot = slot.or_else(|| Slot::new(source).ok().flatten());
+    let slot = slot
+        .filter(|slot| slot.fits(source))
+        .or_else(|| Slot::new(source).ok().flatten());
     let Some(mut slot) = slot else {
         return;
     };
