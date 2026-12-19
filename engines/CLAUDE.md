@@ -1,0 +1,54 @@
+# engines/
+
+The GTA III (re3) and Vice City (reVC) engines, built as guest DLLs that San
+Andreas steps and draws into its own device.
+
+## What is where
+
+- `guest/multiverse_guest/`: our code, compiled into both engines. `engine/`
+  holds the exports of `src/engine_api/engine_api.h`.
+- `patches/<engine>/`: our edits to the upstream sources.
+- `setup.ts`: pinned commits and which patch holds which file.
+- `build.cmd`: builds one engine into `build/engines/<engine>`.
+- `checkout/`: fetched sources, ignored by git. Never commit them.
+
+## Patch workflow
+
+1. `bun engines/setup.ts` fetches a missing checkout and applies the patches. An
+   existing checkout is left as it is, so delete it to pick up patch changes.
+2. Edit files in `checkout/<engine>`.
+3. `bun engines/setup.ts --export` rewrites every patch from the checkouts.
+   Commit the patches; edits that were not exported exist on this machine only.
+
+`setup.ts` is the source of truth for the split:
+
+| Patch | Files it covers |
+| --- | --- |
+| re3 `librw-external-device` | `vendor/librw` |
+| re3 `guest-hooks` | everything else |
+| revc `modded-map-limits` | `src/core/{World.h,config.h,main.h,main.cpp}` |
+| revc `guest-hooks` | everything else |
+
+So in reVC any hook in `src/core/main.cpp` lands in `modded-map-limits`.
+
+## Traps
+
+- **C++ standard:** the guest builds with the engines' default standard. Only
+  `exit_door.cpp` and the shared `src/portal` sources build as C++20 (listed in
+  each checkout's `src/CMakeLists.txt`). Keep newer C++ out of every other guest
+  file and out of the headers they include.
+- **Camera Beta:** re3 and reVC measure it opposite ways round. Read the sign
+  off the live camera, as `PlaceCamera` in `engine/player.cpp` does.
+- **One source, two engines:** every change here must build in both.
+- Symbols the patches define for the guest are declared once, in
+  `engine/patched_symbols.h`.
+
+## Verify
+
+```
+engines\build.cmd re3
+engines\build.cmd revc
+bun run lint
+```
+
+`bun run lint` needs a guest build to exist. None of these start a game.
