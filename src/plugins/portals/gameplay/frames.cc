@@ -70,10 +70,14 @@ void Boot(Session& session) {
 // row of each as it becomes ready: just ahead of where its player starts.
 void WakeGuests(Session& session, float seconds) {
   for (std::size_t i_place = 1; i_place < PlaceCount(session); ++i_place) {
-    World& world = *GuestAt(session, i_place);
+    World* const world = GuestAt(session, i_place);
+    const bool is_skipped = i_place == session.inside || world == nullptr;
+    if (is_skipped) {
+      continue;
+    }
     multiverse::PlayerState player = {};
-    if (!world.guest.IsReady(&player)) {
-      world.guest.Step(seconds, {}, 0.0f);
+    if (!world->guest.IsReady(&player)) {
+      world->guest.Step(seconds, {}, 0.0f);
       continue;
     }
     if (!session.hubs[i_place].is_placed) {
@@ -265,6 +269,8 @@ void PlayInGuest(Session& session, World& current, float seconds) {
       ++door_count;
     }
   }
+  // One restarted by a swap still has its intro to play through.
+  WakeGuests(session, seconds);
   const multiverse::InputFrame input = sa::ReadInput(GameWindow());
   current.guest.Step(seconds, {}, kInsideGain, &input,
                      std::span(doors).first(door_count));
