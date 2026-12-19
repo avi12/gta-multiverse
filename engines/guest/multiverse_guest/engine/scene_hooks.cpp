@@ -15,6 +15,7 @@
 #include "postfx.h"
 
 #include "multiverse_guest/engine/engine_state.h"
+#include "multiverse_guest/engine/float3.h"
 #include "multiverse_guest/exit_door.h"
 
 // Read by Idle() to draw only the world.
@@ -76,14 +77,12 @@ bool MultiverseGuestOverrideCamera(CMatrix& matrix) {
   if (is_camera_free) {
     return false;
   }
-  const CVector forward(camera.forward[0], camera.forward[1],
-                        camera.forward[2]);
-  const CVector upward(camera.up[0], camera.up[1], camera.up[2]);
+  const CVector forward = multiverse_guest::Load(camera.forward);
+  const CVector upward = multiverse_guest::Load(camera.up);
   matrix.GetForward() = forward;
   matrix.GetUp() = upward;
   matrix.GetRight() = CrossProduct(upward, forward);
-  matrix.GetPosition() =
-      CVector(camera.position[0], camera.position[1], camera.position[2]);
+  matrix.GetPosition() = multiverse_guest::Load(camera.position);
   CDraw::SetFOV(camera.fov_degrees);
   return true;
 }

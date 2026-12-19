@@ -23,6 +23,7 @@
 #include "engine_api/engine_api.h"
 #include "multiverse_guest/audio_device.h"
 #include "multiverse_guest/engine/engine_state.h"
+#include "multiverse_guest/engine/float3.h"
 
 namespace multiverse_guest {
 namespace {
@@ -32,16 +33,6 @@ constexpr float kHalf = 0.5f;
 
 // A blend rate that finishes within one frame.
 constexpr float kInstantBlend = 1000.0f;
-
-void Store(const CVector& vector, float* out) {
-  out[0] = vector.x;
-  out[1] = vector.y;
-  out[2] = vector.z;
-}
-
-CVector Load(const float* values) {
-  return {values[0], values[1], values[2]};
-}
 
 void FadeOut(RpClump* clump, AnimationId animation) {
   CAnimBlendAssociation* playing =
@@ -164,8 +155,7 @@ MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
   if (is_unplaceable) {
     return;
   }
-  const CVector position(player->position[0], player->position[1],
-                         player->position[2]);
+  const CVector position = multiverse_guest::Load(player->position);
   // Somewhere far off has to be loaded, or the player falls through it.
   CStreaming::LoadScene(position);
   if (CVehicle* vehicle = FindPlayerVehicle()) {

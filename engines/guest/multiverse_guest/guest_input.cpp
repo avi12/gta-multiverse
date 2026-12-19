@@ -18,6 +18,8 @@ namespace {
 
 // Bit 24 of a WM_KEYDOWN lParam: the key is on the extended block.
 constexpr UINT kExtendedKeyFlag = 0x1000000;
+// DirectInput's mark for a held mouse button.
+constexpr BYTE kButtonHeld = 0x80;
 
 struct InputState {
   uint8_t held[multiverse::kKeyCount];
@@ -127,9 +129,12 @@ bool MultiverseGuestReadMouse(DIMOUSESTATE2* mouse) {
   mouse->lY = state.frame.mouse_dy;
   mouse->lZ = state.frame.wheel_delta;
   const uint8_t buttons = state.frame.mouse_buttons;
-  mouse->rgbButtons[0] = (buttons & multiverse::kMouseLeft) ? 0x80 : 0;
-  mouse->rgbButtons[1] = (buttons & multiverse::kMouseRight) ? 0x80 : 0;
-  mouse->rgbButtons[2] = (buttons & multiverse::kMouseMiddle) ? 0x80 : 0;
+  mouse->rgbButtons[0] =
+      (buttons & multiverse::kMouseLeft) ? multiverse_guest::kButtonHeld : 0;
+  mouse->rgbButtons[1] =
+      (buttons & multiverse::kMouseRight) ? multiverse_guest::kButtonHeld : 0;
+  mouse->rgbButtons[2] =
+      (buttons & multiverse::kMouseMiddle) ? multiverse_guest::kButtonHeld : 0;
   return true;
 }
 

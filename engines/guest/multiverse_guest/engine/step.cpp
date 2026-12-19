@@ -36,14 +36,7 @@ constexpr float kIntroStepMs = 50.0f;
 
 void ApplyAudioGain(float gain) {
   EngineState& state = State();
-  const bool is_below_silence = gain < 0.0f;
-  if (is_below_silence) {
-    gain = 0.0f;
-  }
-  const bool is_above_full = gain > 1.0f;
-  if (is_above_full) {
-    gain = 1.0f;
-  }
+  gain = Max(0.0f, Min(gain, 1.0f));
   const bool is_unchanged = gain == state.audio_gain;
   if (is_unchanged) {
     return;
