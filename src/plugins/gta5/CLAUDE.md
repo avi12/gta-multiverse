@@ -1,10 +1,13 @@
 # GTA V plugin
 
-`multiverse_gta5.asi` (Script Hook V, story mode only). It drives a scripted
+`multiverse_gta5.asi` (Script Hook V, story mode only) is a loader that stays
+in the game; it swaps in `multiverse_gta5_gameplay.dll`, which drives a scripted
 camera from the pose San Andreas publishes on the frame bridge, and releases it
 when no new pose arrives for 500 ms or F8 turns it off.
 
-- `probe.cc` entry, script loop, F8, player log; `pose_feed` the bridge;
+- `host.cc` loader, script loop, F8, swap (change it or `gameplay_api.h` and the
+  game needs a restart); `gameplay.cc` each frame, never `WAIT`; `pose_feed`
+  the bridge;
   `camera_math` anchor and angles (pure); `scripted_camera` the natives.
 - `visit/` the walk into Los Santos and back: `doorstep` (pure), `visit` (the
   natives). A new `Pose::crossings` from the host releases the camera, teleports
@@ -15,6 +18,8 @@ when no new pose arrives for 500 ms or F8 turns it off.
 - While driven the HUD is hidden, streaming focus follows the camera and the
   player is frozen.
 - The log is `multiverse_gta5.log` beside the plugin.
+- Hot swap: `tools\gta5\build.cmd gameplay`, then copy the DLL beside the
+  plugin; never unload the `.asi`, which crashes the game.
 - Build `tools\gta5\build.cmd`, test `tools\gta5\test.cmd` (no game, exits
   non-zero). The anchor's Los Santos spot is not yet checked in the game.
 
