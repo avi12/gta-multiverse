@@ -33,7 +33,7 @@ void DrawExitDoor(IDirect3DDevice9* device, const multiverse::ExitDoor& way_out,
        multiverse::core::Load(way_out.picture_forward),
        multiverse::core::Load(way_out.picture_up),
        way_out.picture_tan_half_vertical_fov}};
-  multiverse::portal::DrawPortal(device, door, picture);
+  multiverse::portal::DrawPortal(device, door, picture, view.position);
 }
 
 }  // namespace multiverse_guest

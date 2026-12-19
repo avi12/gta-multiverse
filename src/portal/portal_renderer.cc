@@ -1,5 +1,6 @@
 #include "portal/portal_renderer.h"
 
+#include <algorithm>
 #include <array>
 
 namespace multiverse::portal {
@@ -27,6 +28,13 @@ constexpr DWORD kProjectedFormat =
 
 // Half the frame: its middle, and its half-width, in texture coordinates.
 constexpr float kHalf = 0.5f;
+
+// How far beyond the doorway, in metres, the picture's scenery is taken to
+// stand: about the depth of a street. Right for any eye while the picture was
+// drawn from it; otherwise what stands near this depth holds still.
+constexpr float kSceneDepth = 25.0f;
+// Closer to the doorway than this, the eye counts as this far from it.
+constexpr float kMinimumEyeDistance = 0.5f;
 
 const D3DMATRIX kIdentity = {
     {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
@@ -88,7 +96,7 @@ void FillScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
 // Paints the picture onto the marked doorway, each point of it taken from where
 // the picture's camera saw that point.
 void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
-                        const Picture& picture) {
+                        const Picture& picture, const Vector3& eye) {
   D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
   picture.frame->GetLevelDesc(0, &desc);
   const float width = static_cast<float>(desc.Width);
@@ -99,8 +107,16 @@ void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
   const float x_scale = y_scale * height / width;
   const std::array<Vector3, 4> corners = Corners(portal);
   std::array<ProjectedVertex, 4> strip = {};
+  // Each corner is looked up where the eye's ray through it meets the scenery.
+  const float to_door = std::max(
+      Dot(Subtract(portal.host.floor, eye), Facing(portal.host.heading)),
+      kMinimumEyeDistance);
+  const float reach = (to_door + kSceneDepth) / to_door;
   for (std::size_t i = 0; i < corners.size(); ++i) {
-    const Vector3 offset = Subtract(corners[i], view.position);
+    const Vector3 ray = Subtract(corners[i], eye);
+    const Vector3 seen = {eye.x + ray.x * reach, eye.y + ray.y * reach,
+                          eye.z + ray.z * reach};
+    const Vector3 offset = Subtract(seen, view.position);
     const float depth = Dot(offset, view.forward);
     // Direct3D 9 puts pixel centres half a pixel off the texel centres.
     strip[i] = {
@@ -165,7 +181,7 @@ void UseView(IDirect3DDevice9* device, const View& view, float aspect,
 }
 
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
-                const Picture& picture) {
+                const Picture& picture, const Vector3& eye) {
   KeepingState(device, [&] {
     device->Clear(0, nullptr, D3DCLEAR_STENCIL, 0, 1.0f, 0);
     device->SetTexture(0, nullptr);
@@ -177,7 +193,7 @@ void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
     device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
     device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
     MarkDoorway(device, portal);
-    ProjectOntoDoorway(device, portal, picture);
+    ProjectOntoDoorway(device, portal, picture, eye);
   });
 }
 

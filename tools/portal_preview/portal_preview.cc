@@ -231,8 +231,8 @@ int SaveShots(IDirect3DDevice9* device, const std::filesystem::path& out,
                     kNearClip, kFarClip);
     DrawScene(device);
     for (const auto& guest : guests) {
-      portal::DrawPortal(device, guest->door,
-                         {guest->world.Target(), rendered});
+      portal::DrawPortal(device, guest->door, {guest->world.Target(), rendered},
+                         view.position);
     }
     device->EndScene();
     saved +=

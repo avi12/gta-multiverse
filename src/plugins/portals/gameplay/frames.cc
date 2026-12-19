@@ -325,7 +325,8 @@ void DrawInHostWorld(Session& session) {
     if (session.hubs[i_place].is_shown) {
       portal::DrawPortal(Device(), Link(session, kHostPlace, i_place),
                          {GuestAt(session, i_place)->guest.Target(),
-                          session.hubs[i_place].view});
+                          session.hubs[i_place].view},
+                         session.hubs[i_place].view.position);
     }
   }
 }
