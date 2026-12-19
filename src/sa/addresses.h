@@ -129,6 +129,10 @@ inline constexpr Address kStartMissionNewScriptCall = 0x489A7A;
 
 // --- Frame loop, rendering and audio -------------------------------------
 
+// WinMain's `call IsAlreadyRunning` (0x7468E0), which makes a second copy of
+// the game quit at once (disasm).
+inline constexpr Address kAlreadyRunningCall = 0x74872D;
+
 // `call CGame::Process` in Idle, once per frame (disasm; callee 0x53BEE0
 // from sdk).
 inline constexpr Address kGameProcessCall = 0x53E981;

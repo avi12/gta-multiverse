@@ -378,11 +378,23 @@ void OnFrame() {
   KeepPresentHooked();
 }
 
+// A test run starts beside a game already being played.
+int __cdecl IsAlreadyRunning() {
+  return 0;
+}
+
+void AllowSecondInstance() {
+  core::Address original{};
+  core::RedirectCall("already-running check", address::kAlreadyRunningCall,
+                     &IsAlreadyRunning, &original);
+}
+
 }  // namespace
 
 bool InstallTestHarness(const TestHarnessOptions& options) {
   harness = options;
   AddVectoredExceptionHandler(1, &LogAccessViolation);
+  AllowSecondInstance();
   std::error_code error;
   std::filesystem::create_directories(harness.capture_folder, error);
   return RunEveryFrame(&OnFrame);
