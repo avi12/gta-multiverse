@@ -8,7 +8,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { fetchOpenAl } from "./openal";
+import { fetchDsoal, fetchOpenAl } from "./openal";
 
 const UPSTREAM = "https://github.com/Cai1Hsu/re3.git";
 const KITS_BIN = "C:/Program Files (x86)/Windows Kits/10/bin";
@@ -156,3 +156,4 @@ async function exportPatches(engine: Engine): Promise<void> {
 const action = process.argv.includes("--export") ? exportPatches : setUp;
 await Promise.all(ENGINES.map(action));
 await fetchOpenAl();
+await fetchDsoal();

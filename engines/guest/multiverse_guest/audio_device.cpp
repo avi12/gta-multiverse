@@ -8,52 +8,24 @@
 
 #include "multiverse_guest/audio_device.h"
 
-#include <mmdeviceapi.h>
-#include <objbase.h>
+#include <windows.h>
 
 #include <AL/alext.h>
 
-#include <cwchar>
+#include <string>
 
+#include "core/audio/default_device.h"
 #include "core/memory/memory.h"
 
 namespace multiverse_guest {
 namespace {
 
 constexpr ULONGLONG kCheckMilliseconds = 1000;
-constexpr size_t kIdSize = 256;
-
-// Empty on failure.
-void DefaultDeviceId(wchar_t (&id)[kIdSize]) {
-  id[0] = L'\0';
-  IMMDeviceEnumerator* devices = nullptr;
-  const HRESULT created =
-      CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
-                       IID_PPV_ARGS(&devices));
-  const bool is_without_com = created == CO_E_NOTINITIALIZED;
-  if (is_without_com) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // Ready next time.
-  }
-  if (FAILED(created)) {
-    return;
-  }
-  IMMDevice* device = nullptr;
-  if (SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device))) {
-    LPWSTR name = nullptr;
-    if (SUCCEEDED(device->GetId(&name))) {
-      wcsncpy_s(id, name, _TRUNCATE);
-      CoTaskMemFree(name);
-    }
-    device->Release();
-  }
-  devices->Release();
-}
-
 }  // namespace
 
 bool FollowDefaultAudioDevice(ALCcontext* context) {
   static ULONGLONG last_check = 0;
-  static wchar_t followed[kIdSize] = {};
+  static std::wstring followed;
   const ULONGLONG now = GetTickCount64();
   const bool is_too_soon = now - last_check < kCheckMilliseconds;
   const bool is_skipped = is_too_soon || context == nullptr;
@@ -61,10 +33,8 @@ bool FollowDefaultAudioDevice(ALCcontext* context) {
     return false;
   }
   last_check = now;
-  wchar_t current[kIdSize];
-  DefaultDeviceId(current);
-  const bool is_unchanged =
-      current[0] == L'\0' || wcscmp(current, followed) == 0;
+  const std::wstring current = multiverse::core::DefaultPlaybackDevice();
+  const bool is_unchanged = current.empty() || current == followed;
   if (is_unchanged) {
     return false;
   }
@@ -76,7 +46,7 @@ bool FollowDefaultAudioDevice(ALCcontext* context) {
   const bool is_moved =
       reopen != nullptr && reopen(device, nullptr, nullptr) != ALC_FALSE;
   if (is_moved) {
-    wcscpy_s(followed, current);
+    followed = current;
   }
   return is_moved;
 }

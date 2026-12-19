@@ -1,0 +1,92 @@
+// dsoal-aldrv.dll: stands between DSOAL (San Andreas' DirectSound) and the
+// OpenAL it plays through, only to note the devices DSOAL opens and move them
+// when Windows' default changes. Every other export is forwarded to
+// dsoal_openal.dll, the OpenAL Soft that DSOAL ships (see CMakeLists.txt).
+
+#include <windows.h>
+
+#include <algorithm>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "core/audio/default_device.h"
+#include "core/memory/memory.h"
+#include "openal_forwards.h"
+
+namespace {
+
+constexpr wchar_t kOpenAl[] = L"dsoal_openal.dll";
+constexpr DWORD kCheckMilliseconds = 1000;
+
+struct ALCdevice;
+using OpenDeviceFn = ALCdevice*(__cdecl*)(const char*);
+using CloseDeviceFn = char(__cdecl*)(ALCdevice*);
+using ReopenDeviceFn = char(__cdecl*)(ALCdevice*, const char*, const int*);
+
+template <typename Function>
+Function Real(const char* name) {
+  // Found beside this DLL, which the loader has already searched.
+  static const HMODULE kModule = LoadLibraryW(kOpenAl);
+  return multiverse::core::FunctionFrom<Function>(
+      GetProcAddress(kModule, name));
+}
+
+struct Devices {
+  std::mutex mutex;
+  std::vector<ALCdevice*> open;
+};
+
+Devices& Opened() {
+  static Devices devices;
+  return devices;
+}
+
+void FollowDefault() {
+  const auto reopen = Real<ReopenDeviceFn>("alcReopenDeviceSOFT");
+  std::wstring followed = multiverse::core::DefaultPlaybackDevice();
+  while (reopen) {
+    Sleep(kCheckMilliseconds);
+    const std::wstring current = multiverse::core::DefaultPlaybackDevice();
+    const bool is_unchanged = current.empty() || current == followed;
+    if (is_unchanged) {
+      continue;
+    }
+    followed = current;
+    const std::scoped_lock lock(Opened().mutex);
+    for (ALCdevice* const device : Opened().open) {
+      reopen(device, nullptr, nullptr);  // A null name is the default.
+    }
+  }
+}
+
+}  // namespace
+
+extern "C" {
+
+#pragma comment(linker, "/export:alcOpenDevice=_MultiverseAlcOpenDevice")
+#pragma comment(linker, "/export:alcCloseDevice=_MultiverseAlcCloseDevice")
+
+ALCdevice* __cdecl MultiverseAlcOpenDevice(const char* name) {
+  ALCdevice* const device = Real<OpenDeviceFn>("alcOpenDevice")(name);
+  if (device) {
+    static std::once_flag started;
+    std::call_once(started, [] {
+      std::thread(&FollowDefault).detach();
+    });
+    const std::scoped_lock lock(Opened().mutex);
+    Opened().open.push_back(device);
+  }
+  return device;
+}
+
+char __cdecl MultiverseAlcCloseDevice(ALCdevice* device) {
+  {
+    const std::scoped_lock lock(Opened().mutex);
+    std::erase(Opened().open, device);
+  }
+  return Real<CloseDeviceFn>("alcCloseDevice")(device);
+}
+
+}  // extern "C"

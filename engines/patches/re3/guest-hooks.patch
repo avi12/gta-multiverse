@@ -1,8 +1,8 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index c81873f..aa2411e 100644
+index c81873f..cc54a4f 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -22,5 +22,30 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
+@@ -22,5 +22,31 @@ list(APPEND ${PROJECT}_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/extras/GitSHA1.cpp")
  
 -add_executable(${EXECUTABLE} WIN32
 -    ${${PROJECT}_SOURCES}
@@ -13,6 +13,7 @@ index c81873f..aa2411e 100644
 +if(${PROJECT}_MULTIVERSE_GUEST)
 +    file(GLOB_RECURSE MULTIVERSE_GUEST_SOURCES CONFIGURE_DEPENDS "${MULTIVERSE_DIR}/engines/guest/multiverse_guest/*.cpp")
 +    set(MULTIVERSE_SHARED_SOURCES
++        "${MULTIVERSE_DIR}/src/core/audio/default_device.cc"
 +        "${MULTIVERSE_DIR}/src/portal/portal_math.cc"
 +        "${MULTIVERSE_DIR}/src/portal/portal_renderer.cc")
 +    set_source_files_properties(
