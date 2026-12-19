@@ -3,8 +3,9 @@
  * It is renamed to multiverse_openal.dll, so a running game that still holds an
  * older OpenAL32.dll loads this one with the next engine swap.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { findNewest, run } from "./toolchain";
 
 const VERSION = "1.25.2";
 const SHA256 = "67a0c4b800bd860c93c04f38caf8cbe4875f9c84700ac430efc451f70e265434";
@@ -22,27 +23,6 @@ const DSOAL = {
   sha256: "a668d82d0e1b60eae438570de6e83f4fd425200e04fe90d2686d0dc0b1e7a5d6",
   output: join(import.meta.dir, "../build/dsoal"),
 };
-
-/** Runs a command; throws with its output on failure. */
-function run(command: string[], cwd: string): void {
-  const result = Bun.spawnSync(command, { cwd });
-  if (!result.success) {
-    throw new Error(`${command.join(" ")}\n${result.stdout}${result.stderr}`);
-  }
-}
-
-/** The newest 32-bit library manager of the MSVC Build Tools. */
-function findLibraryManager(): string {
-  const manager = readdirSync(MSVC)
-    .sort()
-    .reverse()
-    .map((version) => join(MSVC, version, "bin/Hostx86/x86/lib.exe"))
-    .find((path) => existsSync(path));
-  if (!manager) {
-    throw new Error(`lib.exe not found under ${MSVC}; install the MSVC Build Tools`);
-  }
-  return manager;
-}
 
 /** Downloads `url`; throws unless its contents have the pinned digest. */
 async function download(url: string, sha256: string): Promise<ArrayBuffer> {
@@ -96,7 +76,7 @@ export async function fetchOpenAl(): Promise<void> {
   const renamed = exports.replace(/^LIBRARY.*$/m, "").replace(/^/, `LIBRARY ${NAME}.dll\n`);
   await Bun.write(definitions, renamed);
   run(
-    [findLibraryManager(), "/nologo", "/machine:x86", `/def:${definitions}`, `/out:${library}`],
+    [findNewest(MSVC, "bin/Hostx86/x86/lib.exe", "the MSVC Build Tools"), "/nologo", "/machine:x86", `/def:${definitions}`, `/out:${library}`],
     OUTPUT,
   );
   console.log(`openal: ${VERSION} ready`);

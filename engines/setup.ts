@@ -6,9 +6,10 @@
  *   bun engines/setup.ts            fetch the engines and apply the patches
  *   bun engines/setup.ts --export   write checkout edits back to the patches
  */
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fetchDsoal, fetchOpenAl } from "./openal";
+import { findNewest, run } from "./toolchain";
 
 const UPSTREAM = "https://github.com/Cai1Hsu/re3.git";
 const KITS_BIN = "C:/Program Files (x86)/Windows Kits/10/bin";
@@ -64,31 +65,9 @@ const ENGINES: Engine[] = [
   },
 ];
 
-/** Runs a command and returns its raw output; throws with stderr on failure. */
-function run(command: string[], cwd: string): Buffer {
-  const result = Bun.spawnSync(command, { cwd, stderr: "pipe" });
-  if (!result.success) {
-    throw new Error(`${command.join(" ")}\n${result.stdout}${result.stderr}`);
-  }
-  return result.stdout;
-}
-
 /** Path of a patch file. */
 function patchPath(engine: Engine, patch: Patch): string {
   return join(PATCHES, engine.name, `${patch.name}.patch`);
-}
-
-/** Finds the newest x86 shader compiler in the Windows SDK. */
-function findShaderCompiler(): string {
-  const compiler = readdirSync(KITS_BIN)
-    .sort()
-    .reverse()
-    .map((version) => join(KITS_BIN, version, "x86", "fxc.exe"))
-    .find((path) => existsSync(path));
-  if (!compiler) {
-    throw new Error(`fxc.exe not found under ${KITS_BIN}; install the Windows SDK`);
-  }
-  return compiler;
 }
 
 /** Compiles the pixel shaders and writes the byte arrays the engine includes. */
@@ -96,7 +75,7 @@ async function compileShaders(engine: Engine, checkout: string): Promise<void> {
   if (engine.shaders.length === 0) {
     return;
   }
-  const compiler = findShaderCompiler();
+  const compiler = findNewest(KITS_BIN, "x86/fxc.exe", "the Windows SDK");
   const folder = join(checkout, "src/extras/shaders");
   for (const shader of engine.shaders) {
     const object = join(folder, "obj", `${shader}.cso`);

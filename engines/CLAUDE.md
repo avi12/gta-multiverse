@@ -11,6 +11,7 @@ Andreas steps and draws into its own device.
 - `setup.ts`: pinned commits and which patch holds which file.
 - `openal.ts`: the pinned OpenAL Soft, fetched into `build/openal/`; `setup.ts`
   runs it. Its version also appears in `build.cmd`.
+- `toolchain.ts`: running commands and finding build tools, for the two above.
 - `build.cmd`: builds one engine into `build/engines/<engine>`.
 - `checkout/`: fetched sources, ignored by git. Never commit them.
 
