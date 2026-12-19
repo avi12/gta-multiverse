@@ -66,6 +66,8 @@ class BridgeDoorway {
   std::uint32_t height_ = 0;
   std::array<Request, kRequestCount> requests_ = {};
   std::uint64_t frame_id_ = 0;
+  core::View last_view_ = {};       // The camera of the frame before.
+  float lead_frames_ = 0.0f;        // How far behind the pictures run.
   std::uint64_t picture_id_ = 0;    // The peer's, last uploaded.
   std::uint64_t picture_time_ = 0;  // GetTickCount64 of that upload.
   std::uint64_t last_probe_ = 0;    // GetTickCount64.
