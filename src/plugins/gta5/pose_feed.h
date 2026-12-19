@@ -33,9 +33,8 @@ class PoseFeed {
   // The host's process, or 0 before it has joined.
   [[nodiscard]] DWORD HostProcess() const;
 
-  // Tells the host which of its frames the camera shows (0 for none) and how
-  // often the player has walked back.
-  void Report(std::uint64_t shown_frame_id, std::uint32_t returns);
+  // Tells the host how often the player has walked back.
+  void Report(std::uint32_t returns);
 
  private:
   bridge::SharedRegion region_;

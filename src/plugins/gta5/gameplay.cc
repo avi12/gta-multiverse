@@ -12,6 +12,7 @@
 
 #include "bridge/channel.h"
 #include "bridge/protocol.h"
+#include "bridge/stamp/frame_stamp.h"
 #include "core/files/log.h"
 #include "core/windows/foreground.h"
 #include "main.h"
@@ -30,6 +31,19 @@ void LogPlayer() {
   const Ped ped = PLAYER::PLAYER_PED_ID();
   const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped, TRUE);
   multiverse::core::Log("gta5: player at %.2f %.2f %.2f", at.x, at.y, at.z);
+}
+
+// Paints which host frame this picture shows, for whoever publishes it.
+void DrawStamp(std::uint64_t frame_id) {
+  constexpr int kWhite = 255;
+  for (int i_cell = 0; i_cell < bridge::kStampCells; ++i_cell) {
+    const int shade = bridge::IsStampCellLit(frame_id, i_cell) ? kWhite : 0;
+    // Placed by its centre, in parts of the screen.
+    GRAPHICS::DRAW_RECT(
+        bridge::kStampCellWidth * (static_cast<float>(i_cell) + 0.5F),
+        1.0F - (bridge::kStampCellHeight / 2.0F), bridge::kStampCellWidth,
+        bridge::kStampCellHeight, shade, shade, shade, kWhite);
+  }
 }
 
 // Everything that lasts from frame to frame.
@@ -57,7 +71,7 @@ void Frame(Session& session, bool is_enabled) {
   const bool is_arriving = has_entered && is_enabled;
   if (is_arriving) {
     camera.Release();
-    feed.Report(0, returns);
+    feed.Report(returns);
     visit.Arrive(latest->player_heading);
   }
 
@@ -66,6 +80,7 @@ void Frame(Session& session, bool is_enabled) {
       is_driving ? multiverse::gta5::ShotOf(*pose) : std::nullopt;
   if (shot) {
     camera.Drive(*shot);
+    DrawStamp(pose->frame_id);
   } else {
     camera.Release();
   }
@@ -76,7 +91,7 @@ void Frame(Session& session, bool is_enabled) {
     ++returns;
   }
 
-  feed.Report(shot ? pose->frame_id : 0, returns);
+  feed.Report(returns);
   // After the report that says so is out.
   if (has_walked_back) {
     multiverse::core::BringProcessToFront(feed.HostProcess());

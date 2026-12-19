@@ -58,7 +58,7 @@ DWORD PoseFeed::HostProcess() const {
              : 0;
 }
 
-void PoseFeed::Report(std::uint64_t shown_frame_id, std::uint32_t returns) {
+void PoseFeed::Report(std::uint32_t returns) {
   if (!is_open_) {
     return;
   }
@@ -66,7 +66,6 @@ void PoseFeed::Report(std::uint64_t shown_frame_id, std::uint32_t returns) {
   LARGE_INTEGER ticks = {};
   QueryPerformanceCounter(&ticks);
   bridge::Pose pose = {};
-  pose.frame_id = shown_frame_id;
   pose.timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart);
   pose.crossings = returns;
   bridge::WritePose(region_.ChannelOf(bridge::Side::kPeer), pose);

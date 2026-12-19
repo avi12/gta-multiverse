@@ -5,6 +5,8 @@
 
 #include <d3d11_1.h>
 #include <windows.h>
+
+#include "bridge/stamp/frame_stamp.h"
 // Needs windows.h first.
 #include <timeapi.h>
 #include <wrl/client.h>
@@ -61,6 +63,18 @@ class Painter {
                              kStampHeight};
       const bool is_set = ((stamp >> static_cast<unsigned>(i)) & 1U) != 0;
       Fill(view.Get(), is_set ? kWhite : 0U, &block);
+    }
+
+    // The frame stamp, as the game's plugin draws it.
+    constexpr int kCellWidth = static_cast<int>(
+        static_cast<float>(kWindowWidth) * bridge::kStampCellWidth);
+    constexpr int kCellHeight = static_cast<int>(
+        static_cast<float>(kWindowHeight) * bridge::kStampCellHeight);
+    for (int i = 0; i < bridge::kStampCells; ++i) {
+      const D3D11_RECT cell{i * kCellWidth, kWindowHeight - kCellHeight,
+                            (i + 1) * kCellWidth, kWindowHeight};
+      const bool is_lit = bridge::IsStampCellLit(kStampedFrame, i);
+      Fill(view.Get(), is_lit ? kWhite : 0U, &cell);
     }
 
     chain_->Present(0, 0);

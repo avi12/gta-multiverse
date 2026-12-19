@@ -189,8 +189,11 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
 }
 
 bool BridgeDoorway::Enter(const core::Vector3& from, const core::Vector3& to) {
+  // Not `is_shown_`: this is asked before the frame's update has set it.
+  const bool has_picture =
+      picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
   const bool has_walked_through =
-      region_ && is_shown_ &&
+      region_ && has_picture &&
       portal::Crossed(door_, portal::kDoorwayWidth, from, to);
   if (has_walked_through) {
     ++crossings_;

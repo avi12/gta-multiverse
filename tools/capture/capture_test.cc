@@ -30,7 +30,6 @@ constexpr int kColourTolerance = 6;
 constexpr double kMaxMedianLatencyMs = 250.0;
 constexpr double kMinFramesPerSecond = 20.0;
 constexpr std::size_t kPercent99 = 99;
-constexpr std::uint64_t kPoseLag = 5;
 // The host's limit for an unchanged window.
 constexpr DWORD kKeepAliveMs = 2'000;
 constexpr int kStillPictures = 3;
@@ -116,17 +115,14 @@ std::uint32_t StampOf(const std::byte* pixels) {
   return stamp;
 }
 
-// The frame the test's plugin reports showing; the helper must answer it.
-void Report(const bridge::SharedRegion& region, std::uint64_t frame_id) {
-  bridge::Pose pose{};
-  pose.frame_id = frame_id;
-  bridge::WritePose(region.ChannelOf(bridge::Side::kPeer), pose);
-}
+// The host's newest request, a few frames after the one the window shows.
+constexpr std::uint64_t kShownPose = (std::uint64_t{5} << 16U) | kStampedFrame;
+constexpr std::uint64_t kNewestPose = kShownPose + 3;
 
-std::uint64_t WriteNextPose(const bridge::SharedRegion& region) {
-  static std::uint64_t frame_id = 0;
-  Report(region, ++frame_id);
-  return frame_id;
+void WriteHostPose(const bridge::SharedRegion& region) {
+  bridge::Pose pose{};
+  pose.frame_id = kNewestPose;
+  bridge::WritePose(region.ChannelOf(bridge::Side::kHost), pose);
 }
 
 struct Results {
@@ -161,12 +157,11 @@ bool ReadOne(const bridge::SharedRegion& region, Results& results) {
     results.last_ticks = info.timestamp_ticks;
   }
 
-  const std::uint64_t pose_id = WriteNextPose(region);
-  // The helper may lag behind the pose by a few frames at most.
+  // Named by the stamp, which is then covered.
   const bool is_answering =
       results.latencies.size() <= kWarmupFrames ||
-      (info.answered_frame_id != 0 && info.answered_frame_id < pose_id &&
-       pose_id - info.answered_frame_id <= kPoseLag);
+      (info.answered_frame_id == kShownPose &&
+       IsNear(PixelAt(pixels, 0, info.height - 1), kBackground));
   const std::string seen =
       std::to_string(info.width) + "x" + std::to_string(info.height);
   bridge::ReleasePicture(channel);
@@ -177,8 +172,7 @@ bool ReadOne(const bridge::SharedRegion& region, Results& results) {
   }
 
   return is_answering ||
-         Fail("answered pose " + std::to_string(info.answered_frame_id) +
-              " at " + std::to_string(pose_id));
+         Fail("answered pose " + std::to_string(info.answered_frame_id));
 }
 
 bool Report(Results& results) {
@@ -221,30 +215,6 @@ bool Measure(const bridge::SharedRegion& region) {
   }
 
   return Report(results);
-}
-
-// Once the plugin shows no host frame, pictures must answer none.
-bool AnswersNothing(const bridge::SharedRegion& region) {
-  Report(region, 0);
-  bridge::Channel& channel = region.ChannelOf(bridge::Side::kPeer);
-  const ULONGLONG deadline = GetTickCount64() + kTimeoutMs;
-  bool is_cleared = false;
-  bool is_waiting = true;
-  while (is_waiting) {
-    const bool is_in_time = GetTickCount64() <= deadline;
-    const bool is_signalled =
-        is_in_time && region.Wait(bridge::Side::kPeer, kKeepAliveMs);
-    if (!is_signalled) {
-      break;
-    }
-
-    const std::optional<std::uint32_t> slot = bridge::AcquirePicture(channel);
-    is_cleared = slot && channel.pictures[*slot].answered_frame_id == 0;
-    bridge::ReleasePicture(channel);
-    is_waiting = !is_cleared;
-  }
-
-  return is_cleared || Fail("still answering a pose while showing none");
 }
 
 // With the target frozen, pictures must keep coming.
@@ -294,8 +264,8 @@ bool Run(const std::wstring& helper) {
   const Child capture =
       Start(job.get(), quoted + L" --pid " + std::to_wstring(target.id) +
                            L" --name " + name);
-  const bool is_relayed = capture.process && Measure(region) &&
-                          AnswersNothing(region) &&
+  const bool is_relayed = capture.process &&
+                          (WriteHostPose(region), Measure(region)) &&
                           StaysAlive(region, target.thread.get());
   if (!is_relayed) {
     return false;

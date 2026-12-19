@@ -16,6 +16,9 @@ inline constexpr int kStampHeight = 180;
 // The rest of the window, as 0x00RRGGBB.
 inline constexpr std::uint32_t kBackground = 0x002060C0;
 
+// The host frame the window's frame stamp names.
+inline constexpr std::uint16_t kStampedFrame = 0x2B5D;
+
 // QueryPerformanceCounter in microseconds, truncated to the stamp.
 std::uint32_t MicrosecondStamp();
 

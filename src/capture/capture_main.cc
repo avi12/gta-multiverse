@@ -2,7 +2,6 @@
 // the window's process exits.
 //
 // `multiverse_capture [--pid N | --exe NAME] [--name REGION] [--wait SECONDS]`
-// `[--pose-delay MS]`
 #include <d3d11.h>
 #include <windows.h>
 #include <winrt/base.h>
@@ -29,8 +28,6 @@ constexpr DWORD kPollMs = 4;
 constexpr DWORD kFindMs = 100;
 constexpr ULONGLONG kMsPerSecond = 1000;
 constexpr ULONGLONG kDefaultWaitSeconds = 30;
-// About two frames of a game at 60 fps, from its camera to its window.
-constexpr DWORD kDefaultPoseDelayMs = 33;
 constexpr int kDecimal = 10;
 
 // To stderr and `capture.log` beside the executable.
@@ -47,8 +44,6 @@ void Log(const std::string& message) {
 struct Options {
   Query query;
   std::wstring region = bridge::kRegionName;
-  // How long after the camera takes a pose the window shows it.
-  DWORD pose_delay_ms = kDefaultPoseDelayMs;
   // How long to wait for the window to appear.
   ULONGLONG wait_seconds = kDefaultWaitSeconds;
 };
@@ -66,7 +61,6 @@ std::optional<Options> Parse(int argument_count, wchar_t* const* arguments) {
     const bool is_pid = name == L"--pid";
     const bool is_executable = name == L"--exe";
     const bool is_region = name == L"--name";
-    const bool is_delay = name == L"--pose-delay";
     const bool is_wait = name == L"--wait";
     if (is_pid) {
       options.query.process_id = std::wcstoul(value, nullptr, kDecimal);
@@ -74,8 +68,6 @@ std::optional<Options> Parse(int argument_count, wchar_t* const* arguments) {
       options.query.executable = value;
     } else if (is_region) {
       options.region = value;
-    } else if (is_delay) {
-      options.pose_delay_ms = std::wcstoul(value, nullptr, kDecimal);
     } else if (is_wait) {
       options.wait_seconds = std::wcstoull(value, nullptr, kDecimal);
     } else {
@@ -153,7 +145,6 @@ void Follow(HANDLE process, Target target, const Query& query,
       return;
     }
 
-    publisher.SamplePose();
     const bool has_frame = woken == WAIT_OBJECT_0 + 1;
     if (has_frame) {
       PublishWaiting(*session, scaler, publisher);
@@ -183,7 +174,7 @@ bool Relay(const Options& options, const bridge::SharedRegion& region) {
 
   Query same_process = options.query;
   same_process.process_id = target->process_id;
-  Publisher publisher(region, options.pose_delay_ms);
+  Publisher publisher(region);
   Follow(process.get(), *target, same_process, publisher);
   return true;
 }
@@ -192,7 +183,7 @@ int Run(int argument_count, wchar_t* const* arguments) {
   const std::optional<Options> options = Parse(argument_count, arguments);
   if (!options) {
     Log("usage: [--pid N | --exe NAME] [--name REGION] "
-        "[--wait SECONDS] [--pose-delay MS]");
+        "[--wait SECONDS]");
     return 1;
   }
 

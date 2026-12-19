@@ -1,4 +1,4 @@
-// The pose history and the triple-buffer publish.
+// The frame stamp and the triple-buffer publish.
 #include "capture/publisher.h"
 
 #include <windows.h>
@@ -9,6 +9,7 @@
 #include "bridge/channel.h"
 #include "bridge/protocol.h"
 #include "bridge/shared_region.h"
+#include "bridge/stamp/frame_stamp.h"
 #include "capture/scaler.h"
 #include "capture/window_capture.h"
 
@@ -34,51 +35,16 @@ std::uint64_t TicksOf(std::uint64_t milliseconds) {
 
 }  // namespace
 
-Publisher::Publisher(const bridge::SharedRegion& region, DWORD pose_delay_ms)
-    : region_(&region),
-      delay_ticks_(TicksOf(pose_delay_ms)),
-      keep_alive_ticks_(TicksOf(kKeepAliveMs)) {
-}
-
-void Publisher::SamplePose() {
-  // The peer's own pose: the host frame the game's camera shows.
-  const std::optional<bridge::Pose> pose =
-      bridge::ReadPose(region_->ChannelOf(bridge::Side::kPeer));
-  const bool is_new = pose && pose->frame_id != samples_[newest_].frame_id;
-  if (is_new) {
-    newest_ = (newest_ + 1) % kSamples;
-    samples_[newest_] = {.frame_id = pose->frame_id, .seen_ticks = Now()};
-  }
-}
-
-std::uint64_t Publisher::PoseAt(std::uint64_t ticks) const {
-  std::uint64_t frame_id = 0;
-  for (std::size_t i = 0; i < kSamples; ++i) {
-    const Sample& sample = samples_[(newest_ + kSamples - i) % kSamples];
-    const bool is_recorded = sample.seen_ticks != 0;
-    if (!is_recorded) {
-      break;
-    }
-
-    // With nothing old enough, the oldest is the closest.
-    frame_id = sample.frame_id;
-    const bool is_old_enough = sample.seen_ticks <= ticks;
-    if (is_old_enough) {
-      break;
-    }
-  }
-
-  return frame_id;
+Publisher::Publisher(const bridge::SharedRegion& region)
+    : region_(&region), keep_alive_ticks_(TicksOf(kKeepAliveMs)) {
 }
 
 void Publisher::Publish(Scaler& scaler, const Frame& frame) {
-  SamplePose();
-  const std::uint64_t answered = PoseAt(Now() - delay_ticks_);
   const std::uint32_t slot =
       bridge::BeginPicture(region_->ChannelOf(bridge::Side::kPeer));
   const Size size = scaler.Scale(frame.texture.get(), frame.client,
                                  region_->Pixels(bridge::Side::kPeer, slot));
-  Send(slot, size, answered);
+  Send(slot, size);
 }
 
 void Publisher::KeepAlive(Scaler& scaler) {
@@ -91,10 +57,21 @@ void Publisher::KeepAlive(Scaler& scaler) {
   const std::uint32_t slot =
       bridge::BeginPicture(region_->ChannelOf(bridge::Side::kPeer));
   scaler.Read(region_->Pixels(bridge::Side::kPeer, slot));
-  Send(slot, size_, PoseAt(Now() - delay_ticks_));
+  Send(slot, size_);
 }
 
-void Publisher::Send(std::uint32_t slot, Size size, std::uint64_t answered) {
+void Publisher::Send(std::uint32_t slot, Size size) {
+  std::byte* pixels = region_->Pixels(bridge::Side::kPeer, slot);
+  const std::optional<std::uint16_t> stamp =
+      bridge::ReadStamp(pixels, size.width, size.height);
+  const std::optional<bridge::Pose> host =
+      bridge::ReadPose(region_->ChannelOf(bridge::Side::kHost));
+  const std::uint64_t answered =
+      stamp && host ? bridge::StampedFrame(host->frame_id, *stamp) : 0;
+  if (stamp) {
+    bridge::HideStamp(pixels, size.width, size.height);
+  }
+
   bridge::Channel& channel = region_->ChannelOf(bridge::Side::kPeer);
   size_ = size;
   sent_ticks_ = Now();
