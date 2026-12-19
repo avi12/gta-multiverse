@@ -9,6 +9,7 @@ The `multiverse_sa` static library. Everything that touches the game's memory.
 | `hooks/` | start-up, per-frame and render callbacks |
 | `input/` | player input for guest worlds; Escape and stale key bits |
 | `window/` | video mode, window shape, frame cap |
+| `rtx/` | RTX Remix: sun, lamps and live options |
 | `world/` | read and move the camera and player |
 | `script/` | SCM script space and `CRunningScript` layout |
 | `testing/` | harness, built only with `MULTIVERSE_TEST_HARNESS` (x86-test) |

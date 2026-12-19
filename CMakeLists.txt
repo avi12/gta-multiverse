@@ -109,10 +109,28 @@ add_library(multiverse_gameplay SHARED
             src/plugins/portals/gameplay/exports.cc
             src/plugins/portals/gameplay/frames.cc
             src/plugins/portals/gameplay/handover.cc
+            src/plugins/portals/gameplay/hooks/after_effects.cc
             src/plugins/portals/gameplay/places.cc
             src/plugins/portals/gameplay/travel.cc)
 target_link_libraries(multiverse_gameplay
                       PRIVATE multiverse_sa multiverse_portal comctl32)
+
+# RTX Remix: a loader, and the sun, lamps and options it swaps in.
+add_library(multiverse_rtx SHARED src/sa/rtx/loader.cc)
+target_link_libraries(multiverse_rtx PRIVATE multiverse_sa)
+set_target_properties(multiverse_rtx PROPERTIES SUFFIX ".asi")
+add_library(multiverse_rtx_live SHARED
+  src/sa/rtx/lamps.cc
+  src/sa/rtx/live.cc
+  src/sa/rtx/settings.cc
+  src/sa/rtx/sun.cc
+)
+target_link_libraries(multiverse_rtx_live PRIVATE multiverse_sa)
+# Only into a Remix copy of the game (tools/rtx/setup.ps1).
+install(TARGETS multiverse_rtx RUNTIME DESTINATION scripts
+        COMPONENT rtx-loader EXCLUDE_FROM_ALL)
+install(TARGETS multiverse_rtx_live RUNTIME DESTINATION scripts/multiverse
+        COMPONENT rtx EXCLUDE_FROM_ALL)
 
 # Makes San Andreas' DirectSound (DSOAL, fetched by engines/openal.ts) follow
 # the default audio device. The forwarders come from OpenAL Soft's export list.
