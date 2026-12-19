@@ -18,6 +18,10 @@ void Travel(Session& session, std::size_t to,
 // Brings the player of a guest that has stopped back to San Andreas.
 void Abandon(Session& session);
 
+// Puts the player back into the guest an engine swap took them out of, as soon
+// as it is ready. True on the frame that happens.
+bool HasReturned(Session& session);
+
 }  // namespace multiverse::portals
 
 #endif  // GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_GAMEPLAY_TRAVEL_H_

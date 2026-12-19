@@ -38,7 +38,14 @@ struct Hub {
   core::View view = {};   // The camera that drawing was for.
 };
 
+// Where the player goes back to once a restarted guest has them again.
+struct Resume {
+  std::size_t place = kHostPlace;
+  multiverse::PlayerState player = {};
+};
+
 struct Session {
+  std::optional<Resume> resume;
   std::vector<std::unique_ptr<World>> worlds;
   std::array<Hub, kMaxPlaces> hubs = {};
   std::size_t inside = kHostPlace;     // The world the player is in.

@@ -16,6 +16,7 @@
 #include "General.h"
 #include "PlayerPed.h"
 #include "RpAnimBlend.h"
+#include "Streaming.h"
 #include "Vehicle.h"
 #include "World.h"
 #include "engine_api/engine_api.h"
@@ -156,6 +157,8 @@ MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
   }
   const CVector position(player->position[0], player->position[1],
                          player->position[2]);
+  // Somewhere far off has to be loaded, or the player falls through it.
+  CStreaming::LoadScene(position);
   if (CVehicle* vehicle = FindPlayerVehicle()) {
     vehicle->Teleport(position);
   } else {

@@ -52,6 +52,7 @@ void ArriveInHost(const multiverse::PlayerState& player) {
 void Travel(Session& session, std::size_t to,
             const multiverse::PlayerState& player) {
   const std::size_t from = session.inside;
+  session.resume.reset();  // Walking elsewhere overrides going back.
   const portal::Portal link = Link(session, from, to);
   multiverse::PlayerState arrival = portal::ToGuest(link, player);
   StepClear(arrival, link.guest);
@@ -71,6 +72,31 @@ void Travel(Session& session, std::size_t to,
   session.inside = to;
   session.last_position = PositionOf(arrival);
   core::Log("player went from world %zu to %zu", from, to);
+}
+
+bool HasReturned(Session& session) {
+  if (!session.resume) {
+    return false;
+  }
+  const auto [place, player] = *session.resume;
+  World* world = GuestAt(session, place);
+  if (world->guest.IsBroken()) {
+    session.resume.reset();
+    return false;
+  }
+  multiverse::PlayerState fresh = {};
+  if (!world->guest.IsReady(&fresh)) {
+    return false;
+  }
+  world->guest.PlacePlayer(player);
+  sa::FreezePlayer(true);
+  sa::SetPlayerVisible(false);
+  session.inside = place;
+  session.last_position = PositionOf(player);
+  session.resume.reset();
+  core::Log("swap: back in world %zu at %.1f %.1f %.1f", place,
+            player.position[0], player.position[1], player.position[2]);
+  return true;
 }
 
 void Abandon(Session& session) {

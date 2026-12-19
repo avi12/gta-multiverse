@@ -139,6 +139,9 @@ void PlayInHost(Session& session, float seconds) {
     RestartRebuiltEngines(session, GameWindow(), Device());
   }
   WakeGuests(session, seconds);
+  if (HasReturned(session)) {
+    return;
+  }
   const auto view = sa::ActiveCamera();
   if (!view) {
     return;
@@ -253,7 +256,13 @@ void PlayInGuest(Session& session, World& current, float seconds) {
   sa::SetPlayerVisible(false);  // Or CJ shows in the doorway back.
   // A rebuilt engine restarts from San Andreas, so go there for it.
   if (HasRebuiltEngine(session)) {
+    multiverse::PlayerState player = {};
+    const bool is_placed = current.guest.IsReady(&player);
+    const std::size_t place = session.inside;
     Abandon(session);
+    if (is_placed) {
+      session.resume = Resume{place, player};
+    }
     session.last_engine_check = 0;  // Restart on the next frame.
     return;
   }
