@@ -26,7 +26,10 @@ public static class Dialogs {
   }
 }
 '@
-$process = Get-Process gta_sa -ErrorAction Stop | Select-Object -First 1
+# Only the game in $Game: test copies run beside it.
+$process = Get-Process gta_sa -ErrorAction Stop |
+  Where-Object { $_.Path -eq (Join-Path $Game 'gta_sa.exe') } | Select-Object -First 1
+if (-not $process) { throw "no game running from $Game" }
 $scripts = Join-Path $Game 'scripts'
 $bad = 'fault:|failed|cannot |unreadable'
 function Get-BadLines { Get-ChildItem $scripts -Filter 'multiverse_*.log' | Select-String -Pattern $bad | ForEach-Object { "$($_.Filename): $($_.Line)" } }
