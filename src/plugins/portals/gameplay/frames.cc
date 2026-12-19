@@ -8,7 +8,6 @@
 #include <numbers>
 #include <span>
 
-#include "core/files/log.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/engines.h"
 #include "plugins/portals/gameplay/places.h"
@@ -22,9 +21,6 @@
 
 namespace multiverse::portals {
 namespace {
-
-// Frames between asking San Andreas for a picture and a guest showing it.
-constexpr float kHostPictureLag = 2.0f;
 
 using portal::Vector3;
 
@@ -224,10 +220,16 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
     }
     // San Andreas draws after this, and its picture is shown a frame later
     // still, so its camera is aimed where the player's will be by then.
-    const multiverse::CameraOverride ahead =
-        portal::GuestCamera(link, portal::Ahead(before, view, kHostPictureLag));
+    const multiverse::CameraOverride ahead = portal::GuestCamera(
+        link, portal::Ahead(before, view,
+                            static_cast<float>(session.picture_lag.Frames())));
     const Vector3 eye = {ahead.position[0], ahead.position[1],
                          ahead.position[2]};
+    session.picture_lag.Requested(
+        {eye,
+         {ahead.forward[0], ahead.forward[1], ahead.forward[2]},
+         {ahead.up[0], ahead.up[1], ahead.up[2]},
+         view.tan_half_vertical_fov});
     // What stands before the doorway would otherwise show inside it.
     sa::HoldCamera(eye,
                    {eye.x + ahead.forward[0], eye.y + ahead.forward[1],
@@ -358,6 +360,7 @@ void DrawInHostWorld(Session& session) {
     const auto camera = sa::ActiveCamera();
     const bool is_wanted = session.hubs[kHostPlace].is_shown && camera;
     if (is_wanted) {
+      session.picture_lag.Drawn(*camera);
       current->guest.CaptureRenderTarget(
           DoorSlot(session.inside, kHostPlace),
           SeenFrom(Link(session, kHostPlace, session.inside), *camera));

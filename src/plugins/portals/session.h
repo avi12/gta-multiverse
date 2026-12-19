@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "portal/guest_world.h"
+#include "portal/picture_lag.h"
 #include "portal/portal_math.h"
 
 namespace multiverse::portals {
@@ -48,6 +49,7 @@ struct Session {
   std::optional<Resume> resume;
   // The player's camera on the last frame inside a guest.
   std::optional<core::View> last_guest_view;
+  portal::PictureLag picture_lag;
   std::vector<std::unique_ptr<World>> worlds;
   std::array<Hub, kMaxPlaces> hubs = {};
   std::size_t inside = kHostPlace;     // The world the player is in.
