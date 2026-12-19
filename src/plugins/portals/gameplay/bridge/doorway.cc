@@ -1,5 +1,5 @@
-// The poses sent are San Andreas world coordinates and axes; the peer maps
-// them into its own world.
+// The poses sent are in San Andreas axes, with positions as offsets from the
+// floor of the doorway; the peer maps them into its own world.
 
 #include "plugins/portals/gameplay/bridge/doorway.h"
 
@@ -93,11 +93,11 @@ void BridgeDoorway::SendPose(const core::View& view,
   const bridge::Pose pose = {
       .frame_id = frame_id_,
       .timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart),
-      .camera_position = ToBridge(view.position),
+      .camera_position = ToBridge(core::Subtract(view.position, door_.floor)),
       .camera_right = ToBridge(core::Cross(view.forward, view.up)),
       .camera_up = ToBridge(view.up),
       .camera_forward = ToBridge(view.forward),
-      .player_position = ToBridge(player),
+      .player_position = ToBridge(core::Subtract(player, door_.floor)),
       .player_heading = heading,
       .vertical_fov = 2.0f * std::atan(view.tan_half_vertical_fov),
       .near_plane = portal::GuestCamera(here, view).near_clip,
