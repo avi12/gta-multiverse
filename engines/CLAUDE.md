@@ -45,6 +45,18 @@ So in reVC any hook in `src/core/main.cpp` lands in `modded-map-limits`.
 - Symbols the patches define for the guest are declared once, in
   `engine/patched_symbols.h`.
 
+## Graphics settings
+
+- **Live:** the guest re-reads the graphics keys of `re3.ini` / `reVC.ini`
+  within a second of a change (`engine/graphics_watch.cpp`; the key list is
+  `MultiverseGuestReloadGraphics` in `core/re3.cpp`) and logs what is on.
+  Controls and sound are not re-read.
+- **Neo effects** need `neo/neo.txd` or, as modded installs have it,
+  `scripts/neo/`. Without it the neo menu options do not exist and their ini
+  keys are ignored.
+- **MSAA** does nothing in a guest: the host owns the render target.
+- The ini parser never overwrites a key it holds: reset it before a re-read.
+
 ## Verify
 
 ```

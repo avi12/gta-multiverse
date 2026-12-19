@@ -33,6 +33,9 @@ struct EngineState {
   // This guest's own: several guests share one OpenAL library.
   ALCcontext* audio_context;
   IntroSkip intro;
+  // The ini as last read, and when to look at it again.
+  FILETIME ini_written;
+  ULONGLONG next_ini_poll;
 };
 
 EngineState& State();
