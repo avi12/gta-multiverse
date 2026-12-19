@@ -8,6 +8,7 @@
 #include <numbers>
 #include <span>
 
+#include "core/keys.h"
 #include "core/memory/memory.h"
 #include "plugins/portals/gameplay/engines.h"
 #include "plugins/portals/gameplay/places.h"
@@ -38,7 +39,6 @@ constexpr float kActiveDistance = 80.0f;
 // Stands the current world's doorways in front of the player.
 constexpr int kPlaceHotkey = VK_F7;
 constexpr float kPlaceAhead = 4.0f;
-constexpr SHORT kKeyHeld = static_cast<SHORT>(0x8000);
 // How loud the guest the player is in plays. Test runs happen unattended.
 #ifdef MULTIVERSE_TEST_HARNESS
 constexpr float kInsideGain = 0.0f;
@@ -85,7 +85,7 @@ void WakeGuests(Session& session, float seconds) {
 bool IsHotkeyPressed(Session& session) {
   const bool is_focused = GetForegroundWindow() == GameWindow();
   const bool is_down =
-      is_focused && (GetAsyncKeyState(kPlaceHotkey) & kKeyHeld) != 0;
+      is_focused && core::IsKeyHeld(GetAsyncKeyState(kPlaceHotkey));
   const bool is_new_press = is_down && !session.is_hotkey_held;
   session.is_hotkey_held = is_down;
   return is_new_press;

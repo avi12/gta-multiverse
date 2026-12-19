@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "core/keys.h"
 #include "core/memory/memory.h"
 #include "sa/addresses.h"
 
@@ -30,7 +31,6 @@ static_assert(sizeof(MouseState) == kMouseStateSize);
 constexpr int kWheelNotch = 120;
 // Virtual keys below this are mouse buttons, reported separately.
 constexpr int kFirstKeyboardKey = VK_BACK;
-constexpr SHORT kKeyHeld = static_cast<SHORT>(0x8000);
 
 bool Flag(core::Address address) {
   return *core::FromAddress<const std::uint8_t*>(address) != 0;
@@ -46,7 +46,7 @@ multiverse::InputFrame ReadInput(HWND window) {
   }
   input.has_focus = 1;
   for (int i_key = kFirstKeyboardKey; i_key < multiverse::kKeyCount; ++i_key) {
-    const bool is_key_held = (GetAsyncKeyState(i_key) & kKeyHeld) != 0;
+    const bool is_key_held = core::IsKeyHeld(GetAsyncKeyState(i_key));
     if (is_key_held) {
       input.key_down[i_key] = 1;
     }

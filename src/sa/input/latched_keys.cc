@@ -7,20 +7,18 @@
 #include <vector>
 
 #include "core/files/log.h"
+#include "core/keys.h"
 #include "sa/hooks/frame_events.h"
 
 namespace multiverse::sa {
 namespace {
-
-// GetKeyState's high bit: the key is down.
-constexpr SHORT kKeyDown = static_cast<SHORT>(0x8000);
 
 int trigger_key = 0;
 std::vector<int> cleared_keys;
 bool is_trigger_held = false;
 
 void ClearOnTriggerEdge() {
-  const bool is_down = (GetKeyState(trigger_key) & kKeyDown) != 0;
+  const bool is_down = core::IsKeyHeld(GetKeyState(trigger_key));
   const bool is_new_press = is_down && !is_trigger_held;
   if (is_new_press) {
     // The result is the stale press being consumed; drop it.
