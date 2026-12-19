@@ -39,6 +39,7 @@ target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector dbghelp)
 add_library(multiverse_portal STATIC
   src/portal/guest_world.cc
   src/portal/portal_math.cc
+  src/portal/depth_mesh.cc
   src/portal/portal_renderer.cc
 )
 target_link_libraries(multiverse_portal PUBLIC multiverse_core d3d9)

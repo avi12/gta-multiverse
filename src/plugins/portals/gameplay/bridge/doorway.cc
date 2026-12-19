@@ -190,6 +190,7 @@ void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
   view_ = view;
   SendPose(view, player, heading);
   TakePicture(device);
+  depth_.Poll();
   const bool is_publishing =
       picture_time_ != 0 && GetTickCount64() - picture_time_ < kPictureLifeMs;
   is_shown_ = is_publishing;
@@ -228,7 +229,23 @@ void BridgeDoorway::Draw(IDirect3DDevice9* device,
   if (is_drawn) {
     portal::DrawPortal(device, here, {transfer_->Texture(), picture_view_},
                        eye);
+    DrawDepth(device, here);
   }
+}
+
+// The flat picture stays underneath, for where the surface does not reach.
+void BridgeDoorway::DrawDepth(IDirect3DDevice9* device,
+                              const portal::Portal& here) const {
+  const Request& drawn = requests_[depth_.FrameId() % kRequestCount];
+  const bool is_known =
+      depth_.FrameId() != 0 && drawn.frame_id == depth_.FrameId();
+  if (!is_known) {
+    return;
+  }
+  const float near_clip = portal::GuestCamera(here, drawn.view).near_clip;
+  portal::DrawDepthMesh(device, here, depth_,
+                        {drawn.view, picture_view_, near_clip},
+                        transfer_->Texture());
 }
 
 void BridgeDoorway::ReleaseDevice() {

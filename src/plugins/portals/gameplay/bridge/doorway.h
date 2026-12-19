@@ -14,6 +14,7 @@
 #include "bridge/channel.h"
 #include "bridge/d3d9_transfer.h"
 #include "bridge/shared_region.h"
+#include "portal/depth_mesh.h"
 #include "portal/portal_math.h"
 
 namespace multiverse::portals {
@@ -53,11 +54,13 @@ class BridgeDoorway {
     std::uint64_t frame_id = 0;
     core::View view = {};
   };
-  static constexpr std::size_t kRequestCount = 64;
+  // Depth can lag its camera by some seconds.
+  static constexpr std::size_t kRequestCount = 512;
 
   void SendPose(const core::View& view, const core::Vector3& player,
                 float heading);
   void TakePicture(IDirect3DDevice9* device);
+  void DrawDepth(IDirect3DDevice9* device, const portal::Portal& here) const;
   bool Upload(IDirect3DDevice9* device, std::uint32_t slot);
 
   std::unique_ptr<bridge::SharedRegion> region_;
@@ -74,6 +77,7 @@ class BridgeDoorway {
   bool is_away_ = false;
   core::View picture_view_ = {};  // The camera it was rendered from.
   core::View view_ = {};          // The player's, this frame.
+  portal::DepthFrame depth_;
   portal::Anchor door_ = {};
   bool is_shown_ = false;
   bool has_logged_failure_ = false;
