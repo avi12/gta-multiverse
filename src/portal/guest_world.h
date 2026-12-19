@@ -48,6 +48,10 @@ class GuestWorld {
   }
   // True once the guest's player is in control; `player` receives them.
   bool IsReady(multiverse::PlayerState* player) const;
+  // The device it was started on.
+  [[nodiscard]] IDirect3DDevice9* Device() const {
+    return device_;
+  }
   // The last rendered frame.
   [[nodiscard]] IDirect3DTexture9* Target() const {
     return target_;
@@ -67,6 +71,7 @@ class GuestWorld {
   void ReleaseResources();
 
   Exports exports_ = {};
+  HMODULE module_ = nullptr;  // A shadow copy of the engine.
   IDirect3DDevice9* device_ = nullptr;
   IDirect3DTexture9* target_ = nullptr;
   IDirect3DSurface9* depth_ = nullptr;

@@ -10,6 +10,9 @@ namespace multiverse::core {
 // Starts a fresh log at `path`. Later calls to Log() append to it.
 void InitLog(const std::filesystem::path& path);
 
+// Appends to the log at `path` another module started.
+void AppendLog(const std::filesystem::path& path);
+
 // printf-style line writer; adds a timestamp and a trailing newline.
 void Log(const char* format, ...);
 

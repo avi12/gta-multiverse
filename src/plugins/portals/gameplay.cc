@@ -1,15 +1,17 @@
-#include "plugins/portals/gateway.h"
+// The swappable half of the portals: where the doorways stand, walking through
+// them and drawing them. Rebuild it and the running game picks it up.
 
 #include <d3d9.h>
 #include <windows.h>
 
 #include <cmath>
-#include <memory>
 #include <numbers>
 #include <optional>
 
 #include "core/log.h"
 #include "core/memory.h"
+#include "plugins/portals/gameplay_api.h"
+#include "plugins/portals/session.h"
 #include "portal/portal_math.h"
 #include "portal/portal_renderer.h"
 #include "sa/addresses.h"
@@ -25,6 +27,8 @@ namespace {
 using portal::Vector3;
 
 constexpr int kGameStateInGame = 9;
+
+constexpr int kGameSessionInGame = 9;
 // Frames CJ must have stayed put before the doorways appear, so that happens
 // after the start-up moves.
 constexpr int kSettleFrames = 720;
@@ -49,29 +53,6 @@ constexpr float kReturnBefore = 1.0f;
 constexpr float kActiveDistance = 80.0f;
 constexpr float kMaxStepSeconds = 0.1f;
 
-struct World {
-  portal::GuestPaths paths;
-  portal::GuestWorld guest;
-  std::optional<portal::Portal> door;
-  Vector3 guest_player = {};  // While the player is inside.
-  bool is_visible = false;
-};
-
-struct State {
-  std::vector<std::unique_ptr<World>> worlds;
-  World* inside = nullptr;
-  portal::Portal inside_door;  // Valid while `inside` is set.
-  Vector3 host_player = {};
-  LARGE_INTEGER last_tick = {};
-  int settled_frames = 0;
-  bool has_booted = false;  // Tried once; a failed or faulted guest stays off.
-};
-
-State& GetState() {
-  static State state;
-  return state;
-}
-
 IDirect3DDevice9* Device() {
   return *core::FromAddress<IDirect3DDevice9**>(sa::address::kD3D9Device);
 }
@@ -82,15 +63,15 @@ HWND GameWindow() {
   return creation.hFocusWindow;
 }
 
-float SecondsSinceLastFrame(State& state) {
+float SecondsSinceLastFrame(Session& session) {
   LARGE_INTEGER now = {};
   LARGE_INTEGER frequency = {};
   QueryPerformanceCounter(&now);
   QueryPerformanceFrequency(&frequency);
   const float seconds =
-      static_cast<float>(now.QuadPart - state.last_tick.QuadPart) /
+      static_cast<float>(now.QuadPart - session.last_tick.QuadPart) /
       static_cast<float>(frequency.QuadPart);
-  state.last_tick = now;
+  session.last_tick = now;
   return seconds < kMaxStepSeconds ? seconds : kMaxStepSeconds;
 }
 
@@ -139,10 +120,10 @@ portal::Anchor RowAnchor(std::size_t index, std::size_t count) {
   return {floor, kRowHeading};
 }
 
-void Boot(State& state) {
-  state.has_booted = true;
+void Boot(Session& session) {
+  session.has_booted = true;
   HWND window = GameWindow();
-  for (const auto& world : state.worlds) {
+  for (const auto& world : session.worlds) {
     world->guest.Start(world->paths, window, Device());
   }
   const Vector3 spot = Beyond({kRowCentre, kRowHeading}, -kViewingDistance);
@@ -152,50 +133,51 @@ void Boot(State& state) {
 }
 
 // The doorway for a guest that is ready to say where its player stands.
-portal::Portal MakeDoor(const State& state, std::size_t index,
+portal::Portal MakeDoor(const Session& session, std::size_t index,
                         const multiverse::PlayerState& ready) {
   portal::Portal door;
-  door.host = RowAnchor(index, state.worlds.size());
+  door.host = RowAnchor(index, session.worlds.size());
   door.guest = portal::DoorwayAhead(ready, kWaitingBefore, kBodyHeight);
   core::Log("portal %zu open at %.1f %.1f %.1f", index, door.host.floor.x,
             door.host.floor.y, door.host.floor.z);
   return door;
 }
 
-void Enter(State& state, World& world, const portal::Portal& door) {
+void Enter(Session& session, World& world, const portal::Portal& door) {
   const portal::Anchor& guest = door.guest;
-  state.inside_door = door;
+  session.inside_door = door;
   world.guest_player = Beyond(guest, kArrivalBeyond);
   world.guest.PlacePlayer(Pose(world.guest_player, guest.heading));
-  state.inside = &world;
+  session.inside = &world;
   sa::FreezePlayer(true);
   core::Log("player entered %ls", world.paths.engine.filename().c_str());
 }
 
 // Puts CJ back before the doorway, facing away from it.
-void Leave(State& state) {
-  World& world = *state.inside;
-  const portal::Anchor& guest = state.inside_door.guest;
+void Leave(Session& session) {
+  World& world = *session.inside;
+  const portal::Anchor& guest = session.inside_door.guest;
   world.guest.PlacePlayer(Pose(Beyond(guest, -kWaitingBefore), guest.heading));
-  const Vector3 back = Beyond(state.inside_door.host, -kReturnBefore);
+  const Vector3 back = Beyond(session.inside_door.host, -kReturnBefore);
   sa::FreezePlayer(false);
   if (sa::TeleportPlayer({back.x, back.y, back.z})) {
-    sa::TurnPlayer(state.inside_door.host.heading + std::numbers::pi_v<float>);
+    sa::TurnPlayer(session.inside_door.host.heading +
+                   std::numbers::pi_v<float>);
   }
-  state.host_player = back;
-  state.inside = nullptr;
+  session.host_player = back;
+  session.inside = nullptr;
   core::Log("player left %ls", world.paths.engine.filename().c_str());
 }
 
 // One frame with the player in a guest world: their input drives it, and
 // walking back through its doorway returns them.
-void PlayInside(State& state, float seconds) {
-  World& world = *state.inside;
+void PlayInside(Session& session, float seconds) {
+  World& world = *session.inside;
   sa::FreezePlayer(true);  // Scripts may hand control back.
   const multiverse::InputFrame input = sa::ReadInput(GameWindow());
   world.guest.Step(seconds, {}, 1.0f, &input);
   if (!world.guest.IsRunning()) {
-    Leave(state);
+    Leave(session);
     return;
   }
   multiverse::PlayerState player = {};
@@ -204,34 +186,34 @@ void PlayInside(State& state, float seconds) {
   }
   const Vector3 now = {player.position[0], player.position[1],
                        player.position[2]};
-  portal::Anchor way_back = state.inside_door.guest;
+  portal::Anchor way_back = session.inside_door.guest;
   way_back.heading += std::numbers::pi_v<float>;
-  if (portal::Crossed(way_back, state.inside_door.width, world.guest_player,
+  if (portal::Crossed(way_back, session.inside_door.width, world.guest_player,
                       now)) {
-    Leave(state);
+    Leave(session);
     return;
   }
   world.guest_player = now;
 }
 
 // One frame on Grove Street: each doorway in sight shows its world.
-void PlayOutside(State& state, float seconds) {
-  const Vector3 before = state.host_player;
-  state.host_player = HostPlayer();
+void PlayOutside(Session& session, float seconds) {
+  const Vector3 before = session.host_player;
+  session.host_player = HostPlayer();
   const bool has_jumped =
-      std::hypot(state.host_player.x - before.x,
-                 state.host_player.y - before.y) > kTeleportDistance;
-  state.settled_frames = has_jumped ? 0 : state.settled_frames + 1;
-  if (!state.has_booted) {
-    const bool is_settled_now = state.settled_frames >= kSettleFrames;
+      std::hypot(session.host_player.x - before.x,
+                 session.host_player.y - before.y) > kTeleportDistance;
+  session.settled_frames = has_jumped ? 0 : session.settled_frames + 1;
+  if (!session.has_booted) {
+    const bool is_settled_now = session.settled_frames >= kSettleFrames;
     if (is_settled_now) {
-      Boot(state);
+      Boot(session);
     }
     return;
   }
   const auto view = HostView();
-  for (std::size_t i_world = 0; i_world < state.worlds.size(); ++i_world) {
-    World& world = *state.worlds[i_world];
+  for (std::size_t i_world = 0; i_world < session.worlds.size(); ++i_world) {
+    World& world = *session.worlds[i_world];
     if (!world.guest.IsRunning()) {
       continue;
     }
@@ -241,14 +223,14 @@ void PlayOutside(State& state, float seconds) {
       continue;
     }
     if (!world.door) {
-      world.door = MakeDoor(state, i_world, player);
+      world.door = MakeDoor(session, i_world, player);
     }
     const portal::Portal door = *world.door;
     const bool has_walked_through =
         !has_jumped &&
-        portal::Crossed(door.host, door.width, before, state.host_player);
+        portal::Crossed(door.host, door.width, before, session.host_player);
     if (has_walked_through) {
-      Enter(state, world, door);
+      Enter(session, world, door);
       return;
     }
     const bool is_door_hidden = !view || !portal::IsInFront(door, *view) ||
@@ -261,55 +243,55 @@ void PlayOutside(State& state, float seconds) {
   }
 }
 
-// Runs between frames.
-void OnFrame() {
-  State& state = GetState();
-  const float seconds = SecondsSinceLastFrame(state);
-  for (const auto& world : state.worlds) {
+}  // namespace
+}  // namespace multiverse::portals
+
+using multiverse::portals::Session;
+
+bool MultiverseGameplayAttach(std::uint32_t version, std::size_t session_size,
+                              const wchar_t* log) {
+  const bool is_compatible = version == multiverse::portals::kSessionVersion &&
+                             session_size == sizeof(Session);
+  if (is_compatible) {
+    multiverse::core::AppendLog(log);
+  }
+  return is_compatible;
+}
+
+void MultiverseGameplayFrame(Session* session) {
+  using multiverse::portals::Device;
+  using multiverse::portals::kGameStateInGame;
+  const float seconds = multiverse::portals::SecondsSinceLastFrame(*session);
+  for (const auto& world : session->worlds) {
     world->is_visible = false;
   }
   const bool is_outside_game =
-      Device() == nullptr || *core::FromAddress<const int*>(
-                                 sa::address::kGameState) != kGameStateInGame;
+      Device() == nullptr ||
+      *multiverse::core::FromAddress<const int*>(
+          multiverse::sa::address::kGameState) != kGameStateInGame;
   if (is_outside_game) {
     return;
   }
-  if (state.inside) {
-    PlayInside(state, seconds);
+  if (session->inside) {
+    multiverse::portals::PlayInside(*session, seconds);
   } else {
-    PlayOutside(state, seconds);
+    multiverse::portals::PlayOutside(*session, seconds);
   }
 }
 
-void AfterWorld() {
-  for (const auto& world : GetState().worlds) {
+void MultiverseGameplayAfterWorld(Session* session) {
+  for (const auto& world : session->worlds) {
     const bool is_door_shown = world->is_visible && world->door;
     if (is_door_shown) {
-      portal::DrawPortal(Device(), *world->door, world->guest.Target());
+      multiverse::portal::DrawPortal(multiverse::portals::Device(),
+                                     *world->door, world->guest.Target());
     }
   }
 }
 
-void AfterHud() {
-  const World* inside = GetState().inside;
-  if (inside) {
-    portal::DrawFullScreen(Device(), inside->guest.Target());
+void MultiverseGameplayAfterHud(Session* session) {
+  if (session->inside) {
+    multiverse::portal::DrawFullScreen(multiverse::portals::Device(),
+                                       session->inside->guest.Target());
   }
 }
-
-}  // namespace
-
-bool OpenGateway(const std::vector<portal::GuestPaths>& guests) {
-  State& state = GetState();
-  for (const portal::GuestPaths& paths : guests) {
-    auto world = std::make_unique<World>();
-    world->paths = paths;
-    state.worlds.push_back(std::move(world));
-  }
-  const bool has_frame_hook = sa::RunEveryFrame(&OnFrame);
-  const bool has_scene_hook = sa::RunAfterWorldRender(&AfterWorld);
-  const bool has_hud_hook = sa::RunAfterHud(&AfterHud);
-  return has_frame_hook && has_scene_hook && has_hud_hook;
-}
-
-}  // namespace multiverse::portals

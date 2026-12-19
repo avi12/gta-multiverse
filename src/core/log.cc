@@ -25,8 +25,14 @@ File& LogFile() {
 }  // namespace
 
 void InitLog(const std::filesystem::path& path) {
+  // Emptied here, then appended to, so that other modules can write it too.
+  File(_wfopen(path.c_str(), L"w"), &std::fclose).reset();
+  AppendLog(path);
+}
+
+void AppendLog(const std::filesystem::path& path) {
   const std::scoped_lock lock(LogMutex());
-  LogFile().reset(_wfopen(path.c_str(), L"w"));
+  LogFile().reset(_wfopen(path.c_str(), L"a"));
 }
 
 void Log(const char* format, ...) {

@@ -4,6 +4,7 @@
 
 #include "core/log.h"
 #include "core/memory.h"
+#include "core/shadow_copy.h"
 
 namespace multiverse::portal {
 namespace {
@@ -55,8 +56,11 @@ bool Guarded(Call call) {
 }  // namespace
 
 bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
-  const HMODULE module =
-      LoadLibraryExW(engine.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+  const auto copy = core::ShadowCopy(engine);
+  module_ = copy.empty() ? nullptr
+                         : LoadLibraryExW(copy.c_str(), nullptr,
+                                          LOAD_WITH_ALTERED_SEARCH_PATH);
+  HMODULE module = module_;
   if (!module) {
     core::Log("guest: cannot load %ls (error %lu)", engine.c_str(),
               GetLastError());
@@ -201,6 +205,10 @@ void GuestWorld::Stop() {
       return true;
     });
     is_running_ = false;
+    // A guest that faulted may still have threads running its code, so only
+    // a cleanly stopped one is unloaded.
+    FreeLibrary(module_);
+    module_ = nullptr;
   }
   ReleaseResources();
 }

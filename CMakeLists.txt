@@ -27,6 +27,7 @@ add_library(multiverse_core STATIC
   src/core/monitor.cc
   src/core/paths.cc
   src/core/patch.cc
+  src/core/shadow_copy.cc
 )
 target_include_directories(multiverse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector)
@@ -91,16 +92,24 @@ set_target_properties(multiverse_quickstart PROPERTIES SUFFIX ".asi")
 
 # The doorway on Grove Street into another game.
 add_library(multiverse_portals SHARED
-  src/plugins/portals/gateway.cc
+  src/plugins/portals/host.cc
   src/plugins/portals/plugin_main.cc
 )
 target_link_libraries(multiverse_portals PRIVATE multiverse_sa multiverse_portal)
 set_target_properties(multiverse_portals PROPERTIES SUFFIX ".asi")
 
+# The half of the portals the running game swaps in when rebuilt.
+add_library(multiverse_gameplay SHARED src/plugins/portals/gameplay.cc)
+target_link_libraries(multiverse_gameplay
+                      PRIVATE multiverse_sa multiverse_portal)
+
 # `cmake --install build --prefix "<San Andreas folder>"` drops the plugin
 # into the game's scripts folder, where the ASI loader picks it up.
 install(TARGETS multiverse_quickstart multiverse_portals
         RUNTIME DESTINATION scripts LIBRARY DESTINATION scripts)
+# The `live` component is all that can be replaced while the game runs.
+install(TARGETS multiverse_gameplay
+        RUNTIME DESTINATION scripts/multiverse COMPONENT live)
 # The guest engines the portals load, with their shared audio libraries, when
 # built (engines\\build.cmd re3, revc).
 set(REVC ${PROJECT_SOURCE_DIR}/engines/checkout/revc/vendor)
@@ -109,4 +118,4 @@ install(FILES
           ${PROJECT_SOURCE_DIR}/build/engines/revc/src/multiverse_reVC.dll
           ${REVC}/openal-soft/dist/Win32/OpenAL32.dll
           ${REVC}/mpg123/dist/Win32/libmpg123-0.dll
-        DESTINATION scripts/multiverse OPTIONAL)
+        DESTINATION scripts/multiverse COMPONENT live OPTIONAL)

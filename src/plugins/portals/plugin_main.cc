@@ -1,4 +1,4 @@
-// multiverse_portals.asi: doorways on Grove Street into the other games, each
+// multiverse_portals.asi: the loader for doorways on Grove Street into the other games, each
 // running live inside San Andreas. Walk through one to play that game, and
 // back through the same spot to return.
 //
@@ -15,13 +15,14 @@
 #include "core/log.h"
 #include "core/memory.h"
 #include "core/paths.h"
-#include "plugins/portals/gateway.h"
+#include "plugins/portals/host.h"
 
 namespace multiverse::portals {
 namespace {
 
 constexpr wchar_t kLogFile[] = L"multiverse_portals.log";
 constexpr wchar_t kIniFile[] = L"multiverse_portals.ini";
+constexpr wchar_t kGameplay[] = L"multiverse\\multiverse_gameplay.dll";
 
 struct Game {
   const wchar_t* section;
@@ -57,7 +58,8 @@ void Install() {
     return;
   }
   core::Log("portals installed: %zu games, hooked=%d", guests.size(),
-            static_cast<int>(OpenGateway(guests)));
+            static_cast<int>(
+                StartHost(guests, plugins / kGameplay, plugins / kLogFile)));
 }
 
 }  // namespace
