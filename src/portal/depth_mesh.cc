@@ -11,7 +11,7 @@
 #include <cstring>
 
 #include "bridge/depth_block.h"
-#include "portal/thin_filter.h"
+#include "portal/widen_near.h"
 
 namespace multiverse::portal {
 namespace {
@@ -26,9 +26,9 @@ constexpr float kFarthest = 500.0f;
 constexpr float kHalf = 0.5f;
 // Rays this many times nearer than their neighbours are an object's edge.
 constexpr float kEdgeRatio = 1.5f;
-// Things up to this many rays to each side, such as poles, are too thin to
-// follow.
-constexpr int kThinRadius = 3;
+// How many rays to each side a near thing is widened by: a pole the rays hit is
+// narrower than the pole in the picture.
+constexpr int kWidenRadius = 2;
 constexpr DWORD kStencilMark = 1;
 
 struct ScreenPoint {
@@ -239,7 +239,7 @@ void DepthFrame::Poll() {
       const bool is_sky = value <= 0.0f;
       value = is_sky ? 0.0f : 1.0f / value;
     }
-    RemoveThin(metres, bridge::kDepthColumns, kThinRadius);
+    WidenNear(metres, bridge::kDepthColumns, kWidenRadius);
     nearness_ = std::move(metres);
     sequence_ = sequence;
     frame_id_ = frame_id;

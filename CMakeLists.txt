@@ -41,7 +41,7 @@ add_library(multiverse_portal STATIC
   src/portal/portal_math.cc
   src/portal/depth_mesh.cc
   src/portal/portal_renderer.cc
-  src/portal/thin_filter.cc
+  src/portal/widen_near.cc
 )
 target_link_libraries(multiverse_portal PUBLIC multiverse_core d3d9)
 

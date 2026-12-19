@@ -18,6 +18,6 @@ cl /nologo /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /DNOMINMAX /I "%R%\src"
   /Fo"%R%\build\gta5\test\\" /Fe"%R%\build\gta5\test\rays_test.exe" || exit /b 1
 "%R%\build\gta5\test\rays_test.exe" || exit /b 1
 cl /nologo /O2 /MT /std:c++20 /EHsc /W4 /WX /permissive- /DNOMINMAX /I "%R%\src" ^
-  "%~dp0thin_filter_test.cc" "%R%\src\portal\thin_filter.cc" ^
-  /Fo"%R%\build\gta5\test\\" /Fe"%R%\build\gta5\test\thin_filter_test.exe" || exit /b 1
-"%R%\build\gta5\test\thin_filter_test.exe"
+  "%~dp0widen_near_test.cc" "%R%\src\portal\widen_near.cc" ^
+  /Fo"%R%\build\gta5\test\\" /Fe"%R%\build\gta5\test\widen_near_test.exe" || exit /b 1
+"%R%\build\gta5\test\widen_near_test.exe"
