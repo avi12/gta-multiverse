@@ -21,6 +21,8 @@ inline constexpr int kSceneryColumns = 193;
 inline constexpr int kSceneryRows = 64;
 inline constexpr int kSceneryPoints = kSceneryColumns * kSceneryRows;
 inline constexpr std::size_t kScenerySlots = 2;
+// The points are seen from this high above the doorway floor, in metres.
+inline constexpr float kSceneryEyeHeight = 2.0F;
 
 struct SceneryPoint {
   float x, y, z;  // From the doorway floor, in the host's axes.

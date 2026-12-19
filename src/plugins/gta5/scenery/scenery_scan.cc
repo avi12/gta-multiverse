@@ -15,8 +15,6 @@ namespace multiverse::gta5 {
 namespace {
 
 constexpr int kRaysPerFrame = 256;
-// Where the rays start, above the doorway floor, in metres.
-constexpr float kEyeHeight = 2.0F;
 // Anything further, the sky included, counts as this far: metres.
 constexpr float kReach = 200.0F;
 constexpr float kLowestPitch = -0.8F;  // Radians.
@@ -48,8 +46,9 @@ bridge::SceneryPoint* Filling(bridge::SceneryLayout& layout) {
 // How far along `point`'s direction the street is. The probe is synchronous:
 // its result is read at once, or the game runs out of probe slots.
 float Probe(int point) {
-  const bridge::SceneryPoint from = {kDoorwayAnchor.x, kDoorwayAnchor.y,
-                                     kDoorwayAnchor.z + kEyeHeight};
+  const bridge::SceneryPoint from = {
+      kDoorwayAnchor.x, kDoorwayAnchor.y,
+      kDoorwayAnchor.z + bridge::kSceneryEyeHeight};
   const bridge::SceneryPoint way = Direction(point);
   const int handle = WORLDPROBE::_CAST_RAY_POINT_TO_POINT(
       from.x, from.y, from.z, from.x + (way.x * kReach),
@@ -68,7 +67,7 @@ float Probe(int point) {
 void Put(bridge::SceneryLayout& layout, int point, float distance) {
   const bridge::SceneryPoint way = Direction(point);
   Filling(layout)[point] = {way.x * distance, way.y * distance,
-                            kEyeHeight + (way.z * distance)};
+                            bridge::kSceneryEyeHeight + (way.z * distance)};
 }
 
 }  // namespace

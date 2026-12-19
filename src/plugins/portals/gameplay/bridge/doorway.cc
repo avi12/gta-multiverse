@@ -11,6 +11,7 @@
 #include "bridge/protocol.h"
 #include "bridge/region_name.h"
 #include "core/files/log.h"
+#include "plugins/portals/gameplay/bridge/street.h"
 #include "portal/portal_renderer.h"
 
 namespace multiverse::portals {
@@ -191,11 +192,8 @@ void BridgeDoorway::TakeScenery() {
   }
   scans_ = scans;
   scenery_floor_ = door_.floor;
-  scenery_.clear();
-  for (const bridge::SceneryPoint& point :
-       layout.points[scans % bridge::kScenerySlots]) {
-    scenery_.push_back(core::Add(door_.floor, {point.x, point.y, point.z}));
-  }
+  PlaceStreet(layout.points[scans % bridge::kScenerySlots], door_.floor,
+              scenery_);
 }
 
 void BridgeDoorway::Update(IDirect3DDevice9* device, const portal::Anchor& door,
