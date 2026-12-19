@@ -28,6 +28,7 @@ struct ALCdevice;
 using OpenDeviceFn = ALCdevice*(__cdecl*)(const char*);
 using CloseDeviceFn = char(__cdecl*)(ALCdevice*);
 using ReopenDeviceFn = char(__cdecl*)(ALCdevice*, const char*, const int*);
+using GetProcAddressFn = void*(__cdecl*)(ALCdevice*, const char*);
 
 template <typename Function>
 Function Real(const char* name) {
@@ -55,6 +56,14 @@ void OpenLog() {
                               kLog);
 }
 
+// DSOAL's OpenAL does not export the extension by name; OpenAL hands it out.
+ReopenDeviceFn FindReopen() {
+  const auto lookup = Real<GetProcAddressFn>("alcGetProcAddress");
+  void* const reopen = lookup(nullptr, "alcReopenDeviceSOFT");
+  return multiverse::core::FromAddress<ReopenDeviceFn>(
+      multiverse::core::AddressOf(reopen));
+}
+
 // Moves every open device to the default one. False if any stayed behind.
 bool MoveAll(ReopenDeviceFn reopen) {
   const std::scoped_lock lock(Opened().mutex);
@@ -70,9 +79,13 @@ bool MoveAll(ReopenDeviceFn reopen) {
 
 void FollowDefault() {
   OpenLog();
-  const auto reopen = Real<ReopenDeviceFn>("alcReopenDeviceSOFT");
+  const auto reopen = FindReopen();
+  if (!reopen) {
+    multiverse::core::Log("audio: this OpenAL cannot move a device");
+    return;
+  }
   std::wstring followed = multiverse::core::DefaultPlaybackDevice();
-  while (reopen) {
+  while (true) {
     Sleep(kCheckMilliseconds);
     const std::wstring current = multiverse::core::DefaultPlaybackDevice();
     const bool is_unchanged = current.empty() || current == followed;
