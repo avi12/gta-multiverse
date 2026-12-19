@@ -1,0 +1,107 @@
+// Copyright 2026 gta-multiverse authors.
+//
+// C ABI between the San Andreas host plugin and a guest engine DLL (re3 for
+// GTA III, reVC for Vice City). The host owns the window, the Direct3D 9
+// device, the clock and the input; a guest advances one frame per call and
+// renders into a host-owned render target instead of the backbuffer.
+//
+// This header is the single source of truth for that contract: both the
+// guest DLLs and the host include it, and any change bumps kEngineApiVersion.
+
+#ifndef GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_
+#define GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_
+
+#include <stdint.h>
+
+struct HWND__;
+struct IDirect3DDevice9;
+struct IDirect3DSurface9;
+struct IDirect3DTexture9;
+
+#ifdef GTA_MULTIVERSE_ENGINE_EXPORTS
+#define MULTIVERSE_ENGINE_API extern "C" __declspec(dllexport)
+#else
+#define MULTIVERSE_ENGINE_API extern "C" __declspec(dllimport)
+#endif
+
+namespace multiverse {
+
+// Bumped on every incompatible change to the structs or functions below.
+constexpr uint32_t kEngineApiVersion = 1;
+
+// Number of virtual-key slots in an input frame.
+constexpr int kKeyCount = 256;
+
+// Bit flags for InputFrame::mouse_buttons.
+enum MouseButton : uint8_t {
+  kMouseLeft = 1 << 0,
+  kMouseRight = 1 << 1,
+  kMouseMiddle = 1 << 2,
+};
+
+// Input routed by the host for one frame. Guests must not read the keyboard,
+// mouse or pads themselves.
+struct InputFrame {
+  uint8_t key_down[kKeyCount];  // Nonzero while the virtual key is held.
+  int32_t mouse_dx;
+  int32_t mouse_dy;
+  int32_t wheel_delta;
+  uint8_t mouse_buttons;  // MouseButton bits.
+  uint8_t has_focus;      // Nonzero when the player is inside this world.
+};
+
+// Where the guest camera should look from, in the guest world's coordinates.
+// The host computes it from the player's view through the portal.
+struct CameraOverride {
+  float position[3];
+  float forward[3];
+  float up[3];
+  float fov_degrees;
+  uint8_t enabled;  // Zero: the guest uses its own camera.
+};
+
+struct InitParams {
+  uint32_t api_version;  // Must equal kEngineApiVersion.
+  HWND__* window;
+  IDirect3DDevice9* device;
+  const char* game_dir;  // Absolute path; guests never change the cwd.
+  const char* log_path;  // Absolute path for the guest's log file.
+  // The render target and depth surface every Step renders into. Steps must
+  // pass the same objects; their size is the guest's screen size.
+  IDirect3DTexture9* target;
+  IDirect3DSurface9* depth;
+  uint32_t width;
+  uint32_t height;
+  uint32_t streaming_budget_mb;
+};
+
+struct StepParams {
+  float dt_seconds;  // Host clock step; guests run no frame limiter.
+  IDirect3DTexture9* target;  // Same objects as InitParams.
+  IDirect3DSurface9* depth;
+  const InputFrame* input;
+  const CameraOverride* camera;
+  float audio_gain;  // 0..1, set from the distance to the portal.
+};
+
+}  // namespace multiverse
+
+// Loads the guest world on the calling thread. Returns false on failure; the
+// reason is written to InitParams::log_path.
+MULTIVERSE_ENGINE_API bool MultiverseEngine_Init(
+    const multiverse::InitParams* params);
+
+// Advances exactly one frame and renders it into params->target. Never calls
+// Present, never pumps window messages, and restores no host device state:
+// the host saves and restores around the call.
+MULTIVERSE_ENGINE_API bool MultiverseEngine_Step(
+    const multiverse::StepParams* params);
+
+// Called before and after the host resets the device.
+MULTIVERSE_ENGINE_API void MultiverseEngine_OnLostDevice();
+MULTIVERSE_ENGINE_API void MultiverseEngine_OnResetDevice(uint32_t width,
+                                                          uint32_t height);
+
+MULTIVERSE_ENGINE_API void MultiverseEngine_Shutdown();
+
+#endif  // GTA_MULTIVERSE_SRC_ENGINE_API_ENGINE_API_H_
