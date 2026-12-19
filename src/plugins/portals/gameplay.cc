@@ -37,7 +37,7 @@ constexpr int kSettleFrames = 720;
 constexpr float kTeleportDistance = 5.0f;
 
 // The middle of the row: the road at the end of Grove Street, travelling east.
-constexpr Vector3 kRowCentre = {2501.0f, -1668.0f, 12.4f};
+constexpr Vector3 kRowCentre = {2503.0f, -1683.0f, 12.4f};
 constexpr float kRowHeading = -std::numbers::pi_v<float> / 2.0f;
 constexpr float kDoorwayGap = 0.6f;
 // Where CJ is put to face the row, this far before it.
