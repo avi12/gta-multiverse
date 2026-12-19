@@ -1,0 +1,21 @@
+// Draws a doorway showing a guest frame into the host's 3D scene.
+
+#ifndef GTA_MULTIVERSE_SRC_PORTAL_PORTAL_RENDERER_H_
+#define GTA_MULTIVERSE_SRC_PORTAL_PORTAL_RENDERER_H_
+
+#include <d3d9.h>
+
+#include "portal/portal_math.h"
+
+namespace multiverse::portal {
+
+// Call inside the host's scene after its solid geometry, with its view and
+// projection transforms still set and a depth-stencil surface bound. The
+// guest frame appears only where the doorway is not hidden by host geometry.
+// Leaves the device state as it found it.
+void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
+                IDirect3DTexture9* guest_frame);
+
+}  // namespace multiverse::portal
+
+#endif  // GTA_MULTIVERSE_SRC_PORTAL_PORTAL_RENDERER_H_

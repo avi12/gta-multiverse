@@ -30,6 +30,19 @@ add_library(multiverse_core STATIC
 target_include_directories(multiverse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(multiverse_core PUBLIC plugin_sdk_injector)
 
+# Portals: guest engines on the host's device and the doorway that shows them.
+add_library(multiverse_portal STATIC
+  src/portal/guest_world.cc
+  src/portal/portal_math.cc
+  src/portal/portal_renderer.cc
+)
+target_link_libraries(multiverse_portal PUBLIC multiverse_core d3d9)
+
+# Off-screen stand-in for the San Andreas host, to check portals against the
+# real guest engines.
+add_executable(portal_preview tools/portal_preview/portal_preview.cc)
+target_link_libraries(portal_preview PRIVATE multiverse_portal)
+
 # San Andreas 1.0 US engine integration.
 add_library(multiverse_sa STATIC
   src/sa/boot_flow.cc

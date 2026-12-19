@@ -1,0 +1,70 @@
+// One guest engine living on the host's Direct3D device: loads the DLL, owns
+// the render target it draws into, and shields the host's device state from
+// it. All calls must come from the host's render thread, outside BeginScene.
+
+#ifndef GTA_MULTIVERSE_SRC_PORTAL_GUEST_WORLD_H_
+#define GTA_MULTIVERSE_SRC_PORTAL_GUEST_WORLD_H_
+
+#include <d3d9.h>
+
+#include <filesystem>
+
+#include "engine_api/engine_api.h"
+
+namespace multiverse::portal {
+
+struct GuestPaths {
+  std::filesystem::path engine;    // The guest DLL.
+  std::filesystem::path game_dir;  // That game's install folder.
+  std::filesystem::path log;
+};
+
+class GuestWorld {
+ public:
+  GuestWorld() = default;
+  GuestWorld(const GuestWorld&) = delete;
+  GuestWorld& operator=(const GuestWorld&) = delete;
+
+  // Boots the guest with a target the size of the current render target.
+  // Blocks while the world loads. Returns false and logs why on failure.
+  bool Start(const GuestPaths& paths, HWND window, IDirect3DDevice9* device);
+
+  // Advances and renders one guest frame. A guest that faults is abandoned.
+  void Step(float dt_seconds, const multiverse::CameraOverride& camera,
+            float audio_gain);
+
+  // Shuts the guest down and releases every device resource, as required
+  // before the host resets its device.
+  void Stop();
+
+  bool running() const { return running_; }
+  // True once the guest's player is in control; `player` receives them.
+  bool IsReady(multiverse::PlayerState* player) const;
+  // The last rendered frame.
+  IDirect3DTexture9* target() const { return target_; }
+
+ private:
+  struct Exports {
+    decltype(&::MultiverseEngine_Init) init;
+    decltype(&::MultiverseEngine_Step) step;
+    decltype(&::MultiverseEngine_IsReady) is_ready;
+    decltype(&::MultiverseEngine_Shutdown) shutdown;
+  };
+
+  bool LoadEngine(const std::filesystem::path& engine);
+  bool CreateResources();
+  void ReleaseResources();
+
+  Exports exports_ = {};
+  IDirect3DDevice9* device_ = nullptr;
+  IDirect3DTexture9* target_ = nullptr;
+  IDirect3DSurface9* depth_ = nullptr;
+  IDirect3DStateBlock9* host_state_ = nullptr;
+  UINT width_ = 0;
+  UINT height_ = 0;
+  bool running_ = false;
+};
+
+}  // namespace multiverse::portal
+
+#endif  // GTA_MULTIVERSE_SRC_PORTAL_GUEST_WORLD_H_
