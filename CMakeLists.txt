@@ -68,6 +68,7 @@ add_library(multiverse_sa STATIC
   src/sa/input/latched_keys.cc
   src/sa/world/player.cc
   src/sa/boot/prologue_skip.cc
+  src/sa/boot/single_instance.cc
   src/sa/hooks/scene_events.cc
   src/sa/script/script_space.cc
   src/sa/hooks/startup.cc

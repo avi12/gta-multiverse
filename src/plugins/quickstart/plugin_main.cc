@@ -12,6 +12,7 @@
 #include "plugins/quickstart/options.h"
 #include "sa/boot/boot_flow.h"
 #include "sa/boot/prologue_skip.h"
+#include "sa/boot/single_instance.h"
 #include "sa/boot/user_files.h"
 #include "sa/hooks/startup.h"
 #include "sa/input/latched_keys.h"
@@ -72,6 +73,8 @@ void Install() {
   core::InitLog(plugins / kLogFile);
   const Options options = LoadOptions(plugins / kIniFile);
   core::Log("multiverse_quickstart: installing");
+  core::Log("single instance: %d",
+            static_cast<int>(sa::RelaxSingleInstance(false)));
   const bool has_user_files =
       InstallIf(options.should_redirect_user_files, [&] {
         return sa::InstallUserFilesRedirect(plugins / kUserFilesFolder);

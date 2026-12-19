@@ -18,6 +18,7 @@
 #include "core/memory/memory.h"
 #include "core/memory/patch.h"
 #include "sa/addresses.h"
+#include "sa/boot/single_instance.h"
 #include "sa/hooks/frame_events.h"
 
 namespace multiverse::sa {
@@ -378,23 +379,12 @@ void OnFrame() {
   KeepPresentHooked();
 }
 
-// A test run starts beside a game already being played.
-int __cdecl IsAlreadyRunning() {
-  return 0;
-}
-
-void AllowSecondInstance() {
-  core::Address original{};
-  core::RedirectCall("already-running check", address::kAlreadyRunningCall,
-                     &IsAlreadyRunning, &original);
-}
-
 }  // namespace
 
 bool InstallTestHarness(const TestHarnessOptions& options) {
   harness = options;
   AddVectoredExceptionHandler(1, &LogAccessViolation);
-  AllowSecondInstance();
+  RelaxSingleInstance(true);
   std::error_code error;
   std::filesystem::create_directories(harness.capture_folder, error);
   return RunEveryFrame(&OnFrame);
