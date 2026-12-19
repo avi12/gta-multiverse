@@ -44,7 +44,7 @@ class DepthFrame {
 
   const bridge::DepthBlock* block_ = nullptr;
   HANDLE mapping_ = nullptr;
-  std::vector<float> metres_;
+  std::vector<float> nearness_;
   std::uint32_t sequence_ = 0;
   std::uint64_t frame_id_ = 0;
 };
