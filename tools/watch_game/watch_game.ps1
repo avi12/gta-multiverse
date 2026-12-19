@@ -1,5 +1,6 @@
 # Waits for something to go wrong in the running game, reports it and exits
-# non-zero: an error dialog, a fault or failure in a log, or the game ending.
+# non-zero: an error dialog, a fault or failure in a log, a freeze (dumped to
+# %LOCALAPPDATA%\CrashDumps for the stacks) or the game ending.
 #
 # usage: pwsh -File tools\watch_game\watch_game.ps1 -Game <San Andreas folder>
 param([Parameter(Mandatory)][string]$Game)
@@ -34,11 +35,22 @@ $scripts = Join-Path $Game 'scripts'
 $bad = 'fault:|failed|cannot |unreadable'
 function Get-BadLines { Get-ChildItem $scripts -Filter 'multiverse_*.log' | Select-String -Pattern $bad | ForEach-Object { "$($_.Filename): $($_.Line)" } }
 $seen = @(Get-BadLines)
+# Checks in a row (3 s apart) without an answer that count as a freeze.
+$frozenAfter = 4
+$silent = 0
 while ($true) {
   Start-Sleep -Seconds 3
   $dialogs = [Dialogs]::Of($process.Id)
   $new = @(Get-BadLines | Where-Object { $_ -notin $seen })
   $process.Refresh()
+  $silent = if ($process.HasExited -or $process.Responding) { 0 } else { $silent + 1 }
+  if ($silent -eq $frozenAfter) {
+    $dump = Join-Path $env:LOCALAPPDATA "CrashDumps\gta_sa.hang.$($process.Id).dmp"
+    New-Item -ItemType Directory -Force (Split-Path $dump) | Out-Null
+    rundll32.exe "$env:SystemRoot\System32\comsvcs.dll,MiniDump" $process.Id $dump full | Out-Null
+    "pid=$($process.Id) frozen, dump=$dump written=$(Test-Path $dump)"
+    exit 1
+  }
   if ($dialogs.Count -or $new.Count -or $process.HasExited) {
     "pid=$($process.Id) exited=$($process.HasExited)"
     $dialogs | ForEach-Object { "dialog: $_" }

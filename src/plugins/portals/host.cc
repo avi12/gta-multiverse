@@ -60,6 +60,8 @@ void* StartGameplay(Host& host, const Gameplay& gameplay) {
 
 // Replaces the running gameplay DLL; keeps the old one if the new one is bad.
 void SwapGameplay(Host& host) {
+  // Each step is logged, so a freeze mid-swap shows where it stopped.
+  core::Log("swap: loading gameplay");
   const auto copy = core::ShadowCopy(host.gameplay_path);
   HMODULE module = copy.empty() ? nullptr : LoadLibraryW(copy.c_str());
   if (!module) {
@@ -78,10 +80,12 @@ void SwapGameplay(Host& host) {
     FreeLibrary(module);
     return;
   }
+  core::Log("swap: stopping the old gameplay");
   if (host.gameplay.module) {
     host.gameplay.stop(host.state, &host.kept);
     FreeLibrary(host.gameplay.module);
   }
+  core::Log("swap: starting the new gameplay");
   host.gameplay = next;
   host.state = StartGameplay(host, next);
   core::Log("swap: gameplay loaded");
