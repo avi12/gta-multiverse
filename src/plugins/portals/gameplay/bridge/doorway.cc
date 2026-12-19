@@ -3,7 +3,6 @@
 
 #include "plugins/portals/gameplay/bridge/doorway.h"
 
-#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -21,11 +20,6 @@ constexpr std::uint64_t kProbeMs = 1000;
 // A peer that has sent nothing for this long is not publishing.
 constexpr std::uint64_t kPictureLifeMs = 2000;
 constexpr float kFarPlane = 1000.0f;
-// The newest delay's share of the running figure.
-constexpr float kLeadWeight = 0.1f;
-constexpr float kMaxLeadFrames = 12.0f;
-// A camera that moved further than this over those frames was cut, not moved.
-constexpr float kMaxStep = 4.0f;
 
 // Whether the peer's process has ended. One yet to join has not.
 bool HasPeerExited(const bridge::SharedRegion& region) {
@@ -47,28 +41,6 @@ std::uint32_t ReturnsOf(const bridge::SharedRegion& region) {
   const std::optional<bridge::Pose> pose =
       bridge::ReadPose(region.ChannelOf(bridge::Side::kPeer));
   return pose ? pose->crossings : 0;
-}
-
-// `now` carried on by `frames` more frames of the change since `before`, so
-// that a picture arriving that much later shows where the camera then is.
-core::View Predicted(const core::View& before, const core::View& now,
-                     float frames) {
-  const core::Vector3 step = core::Subtract(now.position, before.position);
-  const bool is_cut =
-      std::sqrt(step.x * step.x + step.y * step.y + step.z * step.z) > kMaxStep;
-  if (is_cut) {
-    return now;
-  }
-  const auto carried = [frames](const core::Vector3& from,
-                                const core::Vector3& to) {
-    return core::Add(to, core::Scale(core::Subtract(to, from), frames));
-  };
-  const core::Vector3 forward =
-      core::Normalized(carried(before.forward, now.forward));
-  const core::Vector3 right = core::Cross(forward, carried(before.up, now.up));
-  return {carried(before.position, now.position), forward,
-          core::Normalized(core::Cross(right, forward)),
-          now.tan_half_vertical_fov};
 }
 
 bridge::Vector3 ToBridge(const core::Vector3& vector) {
@@ -122,27 +94,23 @@ bool BridgeDoorway::Connect() {
 
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
-  core::View& oldest = recent_views_[frame_id_ % kSpan];
-  const core::View ahead =
-      Predicted(oldest, view, lead_frames_ / static_cast<float>(kSpan));
-  oldest = view;
   // Counted first: in `a[++id] = {id}` the right side is read before the count.
   ++frame_id_;
-  requests_[frame_id_ % kRequestCount] = {frame_id_, ahead};
+  requests_[frame_id_ % kRequestCount] = {frame_id_, view};
   LARGE_INTEGER ticks = {};
   QueryPerformanceCounter(&ticks);
   const portal::Portal here = {.host = door_};
   const bridge::Pose pose = {
       .frame_id = frame_id_,
       .timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart),
-      .camera_position = ToBridge(core::Subtract(ahead.position, door_.floor)),
-      .camera_right = ToBridge(core::Cross(ahead.forward, ahead.up)),
-      .camera_up = ToBridge(ahead.up),
-      .camera_forward = ToBridge(ahead.forward),
+      .camera_position = ToBridge(core::Subtract(view.position, door_.floor)),
+      .camera_right = ToBridge(core::Cross(view.forward, view.up)),
+      .camera_up = ToBridge(view.up),
+      .camera_forward = ToBridge(view.forward),
       .player_position = ToBridge(core::Subtract(player, door_.floor)),
       .player_heading = heading,
-      .vertical_fov = 2.0f * std::atan(ahead.tan_half_vertical_fov),
-      .near_plane = portal::GuestCamera(here, ahead).near_clip,
+      .vertical_fov = 2.0f * std::atan(view.tan_half_vertical_fov),
+      .near_plane = portal::GuestCamera(here, view).near_clip,
       .far_plane = kFarPlane,
       .crossings = crossings_};
   bridge::WritePose(region_->ChannelOf(bridge::Side::kHost), pose);
@@ -190,8 +158,6 @@ bool BridgeDoorway::Upload(IDirect3DDevice9* device, std::uint32_t slot) {
   }
   picture_id_ = info.frame_id;
   picture_view_ = request.view;
-  const auto lead = static_cast<float>(frame_id_ - info.answered_frame_id);
-  lead_frames_ += (std::min(lead, kMaxLeadFrames) - lead_frames_) * kLeadWeight;
   return true;
 }
 
