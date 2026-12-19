@@ -8,9 +8,7 @@ if not exist "%SRC%\CMakeLists.txt" (
   echo %SRC% is missing: run "bun engines/setup.ts" first
   exit /b 1
 )
-set "VS=%ProgramFiles(x86)%\Microsoft Visual Studio\18\BuildTools"
-call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul || exit /b 1
-set "PATH=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+call "%~dp0..\tools\msvc_env.cmd" || exit /b 1
 set "V=%SRC%\vendor"
 set "BLD=%~2"
 if "%BLD%"=="" set "BLD=%~dp0..\build\engines\%~1"
