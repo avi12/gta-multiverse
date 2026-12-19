@@ -3,6 +3,7 @@
 #ifndef GTA_MULTIVERSE_SRC_CORE_FILES_BITMAP_H_
 #define GTA_MULTIVERSE_SRC_CORE_FILES_BITMAP_H_
 
+#include <d3d9.h>
 #include <windows.h>
 
 #include <filesystem>
@@ -19,6 +20,11 @@ struct Pixels {
 
 // Writes `pixels` as a 32-bit BMP. Returns whether the whole file was written.
 bool WriteBitmap(const std::filesystem::path& path, const Pixels& pixels);
+
+// Writes `source`, a 32-bit render target of `device`, as a BMP. Returns
+// whether it was read back and written.
+bool SaveSurface(const std::filesystem::path& path, IDirect3DDevice9* device,
+                 IDirect3DSurface9* source);
 
 }  // namespace multiverse::core
 

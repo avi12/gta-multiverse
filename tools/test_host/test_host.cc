@@ -36,16 +36,11 @@ constexpr int kSecondRunFrames = 120;
 constexpr float kStepSeconds = 1.0f / 30.0f;
 constexpr float kCameraFov = 70.0f;
 
-using InitFn = bool (*)(const multiverse::InitParams*);
-using StepFn = bool (*)(const multiverse::StepParams*);
-using IsReadyFn = bool (*)(multiverse::PlayerState*);
-using VoidFn = void (*)();
-
 struct Guest {
-  InitFn init;
-  StepFn step;
-  IsReadyFn is_ready;
-  VoidFn shutdown;
+  decltype(&::MultiverseEngineInit) init;
+  decltype(&::MultiverseEngineStep) step;
+  decltype(&::MultiverseEngineIsReady) is_ready;
+  decltype(&::MultiverseEngineShutdown) shutdown;
 };
 
 LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wparam,
@@ -92,24 +87,8 @@ IDirect3DDevice9* CreateDevice(IDirect3D9* d3d9, HWND window) {
 bool SaveTarget(IDirect3DDevice9* device, IDirect3DTexture9* target,
                 const std::string& path) {
   IDirect3DSurface9* source = nullptr;
-  IDirect3DSurface9* copy = nullptr;
-  bool is_saved = false;
   target->GetSurfaceLevel(0, &source);
-  device->CreateOffscreenPlainSurface(kWidth, kHeight, D3DFMT_A8R8G8B8,
-                                      D3DPOOL_SYSTEMMEM, &copy, nullptr);
-  D3DLOCKED_RECT locked = {};
-  const bool has_frame =
-      source != nullptr && copy != nullptr &&
-      SUCCEEDED(device->GetRenderTargetData(source, copy)) &&
-      SUCCEEDED(copy->LockRect(&locked, nullptr, D3DLOCK_READONLY));
-  if (has_frame) {
-    is_saved = multiverse::core::WriteBitmap(
-        path, {locked.pBits, locked.Pitch, kWidth, kHeight});
-    copy->UnlockRect();
-  }
-  if (copy) {
-    copy->Release();
-  }
+  const bool is_saved = multiverse::core::SaveSurface(path, device, source);
   if (source) {
     source->Release();
   }
@@ -265,17 +244,12 @@ bool LoadGuest(const char* path, Guest& guest) {
     std::printf("cannot load %s (%lu)\n", path, GetLastError());
     return false;
   }
-  guest.init = multiverse::core::FunctionFrom<InitFn>(
-      GetProcAddress(module, "MultiverseEngineInit"));
-  guest.step = multiverse::core::FunctionFrom<StepFn>(
-      GetProcAddress(module, "MultiverseEngineStep"));
-  guest.is_ready = multiverse::core::FunctionFrom<IsReadyFn>(
-      GetProcAddress(module, "MultiverseEngineIsReady"));
-  guest.shutdown = multiverse::core::FunctionFrom<VoidFn>(
-      GetProcAddress(module, "MultiverseEngineShutdown"));
+  using multiverse::core::FindExport;
   const bool is_missing_exports =
-      guest.init == nullptr || guest.step == nullptr ||
-      guest.is_ready == nullptr || guest.shutdown == nullptr;
+      !FindExport(module, "MultiverseEngineInit", guest.init) ||
+      !FindExport(module, "MultiverseEngineStep", guest.step) ||
+      !FindExport(module, "MultiverseEngineIsReady", guest.is_ready) ||
+      !FindExport(module, "MultiverseEngineShutdown", guest.shutdown);
   if (is_missing_exports) {
     std::printf("missing exports\n");
     return false;

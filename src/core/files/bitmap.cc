@@ -43,4 +43,29 @@ bool WriteBitmap(const std::filesystem::path& path, const Pixels& pixels) {
   return file.good();
 }
 
+bool SaveSurface(const std::filesystem::path& path, IDirect3DDevice9* device,
+                 IDirect3DSurface9* source) {
+  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
+  IDirect3DSurface9* copy = nullptr;
+  const bool has_copy = source != nullptr &&
+                        SUCCEEDED(source->GetDesc(&desc)) &&
+                        SUCCEEDED(device->CreateOffscreenPlainSurface(
+                            desc.Width, desc.Height, desc.Format,
+                            D3DPOOL_SYSTEMMEM, &copy, nullptr)) &&
+                        SUCCEEDED(device->GetRenderTargetData(source, copy));
+  D3DLOCKED_RECT lock = {};
+  const bool is_locked =
+      has_copy && SUCCEEDED(copy->LockRect(&lock, nullptr, D3DLOCK_READONLY));
+  bool is_saved = false;
+  if (is_locked) {
+    is_saved =
+        WriteBitmap(path, {lock.pBits, lock.Pitch, desc.Width, desc.Height});
+    copy->UnlockRect();
+  }
+  if (copy) {
+    copy->Release();
+  }
+  return is_saved;
+}
+
 }  // namespace multiverse::core

@@ -130,23 +130,8 @@ void DrawScene(IDirect3DDevice9* device) {
 
 bool SaveBackBuffer(IDirect3DDevice9* device, const std::filesystem::path& to) {
   IDirect3DSurface9* back = nullptr;
-  IDirect3DSurface9* copy = nullptr;
-  D3DLOCKED_RECT lock = {};
-  bool is_saved = false;
   device->GetRenderTarget(0, &back);
-  device->CreateOffscreenPlainSurface(kWidth, kHeight, D3DFMT_X8R8G8B8,
-                                      D3DPOOL_SYSTEMMEM, &copy, nullptr);
-  const bool has_frame =
-      back != nullptr && copy != nullptr &&
-      SUCCEEDED(device->GetRenderTargetData(back, copy)) &&
-      SUCCEEDED(copy->LockRect(&lock, nullptr, D3DLOCK_READONLY));
-  if (has_frame) {
-    is_saved = core::WriteBitmap(to, {lock.pBits, lock.Pitch, kWidth, kHeight});
-    copy->UnlockRect();
-  }
-  if (copy) {
-    copy->Release();
-  }
+  const bool is_saved = core::SaveSurface(to, device, back);
   if (back) {
     back->Release();
   }
