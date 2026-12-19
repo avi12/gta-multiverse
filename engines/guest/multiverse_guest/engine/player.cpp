@@ -19,6 +19,7 @@
 #include "Vehicle.h"
 #include "World.h"
 #include "engine_api/engine_api.h"
+#include "multiverse_guest/audio_device.h"
 #include "multiverse_guest/engine/engine_state.h"
 
 namespace multiverse_guest {
@@ -104,6 +105,14 @@ void PlaceCamera(const multiverse::PlayerState& player) {
 MULTIVERSE_ENGINE_API bool MultiverseEngineIsReady(
     multiverse::PlayerState* player) {
   const multiverse_guest::EngineState& state = multiverse_guest::State();
+  // Here rather than in Step: the host asks every guest each frame, but steps
+  // only those it can see, and the rest must change device too.
+  const bool has_moved_audio =
+      state.is_running &&
+      multiverse_guest::FollowDefaultAudioDevice(state.audio_context);
+  if (has_moved_audio) {
+    multiverse_guest::Log("Audio: playing on the default device");
+  }
   const bool is_loading = !state.is_running || !state.intro.IsFinished();
   if (is_loading) {
     return false;
