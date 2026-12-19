@@ -1,3 +1,5 @@
+// The shared log file: timestamped, mutex-guarded lines.
+
 #include "core/files/log.h"
 
 #include <windows.h>

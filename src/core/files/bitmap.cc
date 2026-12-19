@@ -1,3 +1,5 @@
+// Writes captured pixels as an uncompressed BMP file.
+
 #include "core/files/bitmap.h"
 
 #include <fstream>

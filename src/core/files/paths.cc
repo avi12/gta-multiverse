@@ -1,3 +1,5 @@
+// Resolves the game and plugin folders from the process image.
+
 #include "core/files/paths.h"
 
 #include <windows.h>

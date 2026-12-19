@@ -1,3 +1,5 @@
+// Reads the primary monitor's rectangle and refresh rate.
+
 #include "core/monitor.h"
 
 namespace multiverse::core {

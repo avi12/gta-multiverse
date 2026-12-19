@@ -1,3 +1,5 @@
+// Byte-verified writes, call redirects and import swaps in the game image.
+
 #include "core/memory/patch.h"
 
 #include <cstring>

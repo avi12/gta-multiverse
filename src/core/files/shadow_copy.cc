@@ -1,3 +1,5 @@
+// Makes numbered copies of a DLL to load and removes stale ones.
+
 #include "core/files/shadow_copy.h"
 
 #include <windows.h>
