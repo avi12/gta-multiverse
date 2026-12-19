@@ -1,5 +1,5 @@
 // The fixed half of the portals: it holds the game hooks and the session, and
-// swaps in the gameplay and guest DLLs whenever they are rebuilt.
+// swaps in the gameplay DLL whenever it is rebuilt.
 
 #ifndef GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_HOST_H_
 #define GTA_MULTIVERSE_SRC_PLUGINS_PORTALS_HOST_H_

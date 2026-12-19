@@ -9,7 +9,6 @@
 #include "core/shadow_copy.h"
 #include "plugins/portals/gameplay_api.h"
 #include "sa/frame_events.h"
-#include "sa/host_input.h"
 #include "sa/scene_events.h"
 
 namespace multiverse::portals {
@@ -32,7 +31,6 @@ struct Host {
   std::filesystem::path gameplay_path;
   std::filesystem::path log_path;
   FileTime gameplay_time = 0;
-  std::vector<FileTime> engine_times;
   ULONGLONG last_watch = 0;
 };
 
@@ -87,23 +85,8 @@ void SwapGameplay(Host& host) {
   core::Log("swap: gameplay loaded");
 }
 
-// Restarts a guest whose DLL was rebuilt. Its world starts over.
-void SwapEngine(Host& host, World& world) {
-  const bool is_player_in_it = host.session.inside == &world;
-  if (is_player_in_it) {
-    host.session.inside = nullptr;
-    sa::FreezePlayer(false);
-  }
-  core::Log("swap: restarting %ls", world.paths.engine.filename().c_str());
-  D3DDEVICE_CREATION_PARAMETERS creation = {.DeviceType = D3DDEVTYPE_HAL};
-  IDirect3DDevice9* device = world.guest.Device();
-  device->GetCreationParameters(&creation);
-  world.guest.Stop();
-  world.door.reset();
-  world.guest.Start(world.paths, creation.hFocusWindow, device);
-}
-
-// Loads whatever has been rebuilt since the last look.
+// Loads the gameplay DLL again if it was rebuilt since the last look. Guest
+// engines are not swapped live: restarting one in the same process hangs.
 void Watch(Host& host) {
   const ULONGLONG now = GetTickCount64();
   const bool is_too_soon = now - host.last_watch < kWatchIntervalMs;
@@ -117,17 +100,6 @@ void Watch(Host& host) {
   if (is_gameplay_new) {
     host.gameplay_time = gameplay_time;
     SwapGameplay(host);
-  }
-  for (std::size_t i_world = 0; i_world < host.session.worlds.size();
-       ++i_world) {
-    World& world = *host.session.worlds[i_world];
-    const FileTime time = WriteTime(world.paths.engine);
-    const bool is_engine_new = world.guest.IsRunning() && time != FileTime{0} &&
-                               time != host.engine_times[i_world];
-    if (is_engine_new) {
-      host.engine_times[i_world] = time;
-      SwapEngine(host, world);
-    }
   }
 }
 
@@ -165,7 +137,6 @@ bool StartHost(const std::vector<portal::GuestPaths>& guests,
     auto world = std::make_unique<World>();
     world->paths = paths;
     host.session.worlds.push_back(std::move(world));
-    host.engine_times.push_back(WriteTime(paths.engine));
   }
   const bool has_frame_hook = sa::RunEveryFrame(&OnFrame);
   const bool has_scene_hook = sa::RunAfterWorldRender(&AfterWorld);
