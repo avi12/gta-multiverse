@@ -168,9 +168,14 @@ index 5ebe3f5..57cac3a 100644
 +#endif
  #ifdef _WIN32
 diff --git a/src/core/re3.cpp b/src/core/re3.cpp
-index 0ce7f83..7435346 100644
+index 0ce7f83..7a615f0 100644
 --- a/src/core/re3.cpp
 +++ b/src/core/re3.cpp
+@@ -136,3 +136,3 @@ CustomFrontendOptionsPopulate(void)
+ 	const char *off_on[] = { "FEM_OFF", "FEM_ON" };
+-	fd = CFileMgr::OpenFile("neo/neo.txd","r");
++	fd = CFileMgr::OpenFile(CustomPipes::NeoFile("neo/neo.txd"),"r");
+ 	if (fd) {
 @@ -1151,2 +1151,15 @@ static char re3_buff[re3_buffsize];
  
 +#if defined MULTIVERSE_GUEST && !defined MASTER
@@ -199,6 +204,60 @@ index 0ce7f83..7435346 100644
 +	MultiverseGuestFail(re3_buff);	// a dialog would block the host
 +#endif
  	::MessageBoxA(nil, re3_buff, "REVC Error!",
+diff --git a/src/extras/custompipes.cpp b/src/extras/custompipes.cpp
+index a485138..d70ddbd 100644
+--- a/src/extras/custompipes.cpp
++++ b/src/extras/custompipes.cpp
+@@ -465,2 +465,15 @@ AttachRimPipe(rw::Clump *clump)
+ 
++const char*
++NeoFile(const char *path)
++{
++	static char modded[64];
++	FILE *file = fopen(path, "rb");
++	if(file){
++		fclose(file);
++		return path;
++	}
++	snprintf(modded, sizeof(modded), "scripts/%s", path);
++	return modded;
++}
++
+ void
+@@ -468,3 +481,3 @@ CustomPipeInit(void)
+ {
+-	RwStream *stream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, "neo/neo.txd");
++	RwStream *stream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, NeoFile("neo/neo.txd"));
+ 	if(stream == nil)
+diff --git a/src/extras/custompipes.h b/src/extras/custompipes.h
+index 7ad239f..132cb05 100644
+--- a/src/extras/custompipes.h
++++ b/src/extras/custompipes.h
+@@ -73,2 +73,5 @@ void CustomPipeRegister(void);
+ void CustomPipeRegisterGL(void);
++// A neo data file where the game looks for it, or else where the SkyGfx mod
++// of a modded game keeps its own copy.
++const char *NeoFile(const char *path);
+ void CustomPipeInit(void);
+diff --git a/src/extras/custompipes_d3d9.cpp b/src/extras/custompipes_d3d9.cpp
+index 3ad824e..3bf139a 100644
+--- a/src/extras/custompipes_d3d9.cpp
++++ b/src/extras/custompipes_d3d9.cpp
+@@ -143,3 +143,3 @@ CreateVehiclePipe(void)
+ {
+-	if(CFileMgr::LoadFile("neo/carTweakingTable.dat", work_buff, sizeof(work_buff), "r") <= 0)
++	if(CFileMgr::LoadFile(NeoFile("neo/carTweakingTable.dat"), work_buff, sizeof(work_buff), "r") <= 0)
+ 		printf("Error: couldn't open 'neo/carTweakingTable.dat'\n");
+@@ -258,3 +258,3 @@ CreateWorldPipe(void)
+ {
+-	if(CFileMgr::LoadFile("neo/worldTweakingTable.dat", work_buff, sizeof(work_buff), "r") <= 0)
++	if(CFileMgr::LoadFile(NeoFile("neo/worldTweakingTable.dat"), work_buff, sizeof(work_buff), "r") <= 0)
+ 		printf("Error: couldn't open 'neo/worldTweakingTable.dat'\n");
+@@ -505,3 +505,3 @@ CreateRimLightPipes(void)
+ {
+-	if(CFileMgr::LoadFile("neo/rimTweakingTable.dat", work_buff, sizeof(work_buff), "r") <= 0)
++	if(CFileMgr::LoadFile(NeoFile("neo/rimTweakingTable.dat"), work_buff, sizeof(work_buff), "r") <= 0)
+ 		printf("Error: couldn't open 'neo/rimTweakingTable.dat'\n");
 diff --git a/src/rw/TxdStore.cpp b/src/rw/TxdStore.cpp
 index 0bd2971..1ada8c2 100644
 --- a/src/rw/TxdStore.cpp
