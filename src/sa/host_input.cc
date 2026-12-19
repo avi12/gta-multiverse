@@ -56,7 +56,8 @@ multiverse::InputFrame ReadInput(HWND window) {
   const int sign_x = !is_as_read && Flag(address::kMouseNegateX) ? -1 : 1;
   const int sign_y = !is_as_read && Flag(address::kMouseNegateY) ? -1 : 1;
   input.mouse_dx = static_cast<std::int32_t>(mouse.x) * sign_x;
-  input.mouse_dy = static_cast<std::int32_t>(mouse.y) * sign_y;
+  // San Andreas counts upwards, the guests (like DirectInput) downwards.
+  input.mouse_dy = -static_cast<std::int32_t>(mouse.y) * sign_y;
   input.wheel_delta = (mouse.wheel_up != 0 ? kWheelNotch : 0) -
                       (mouse.wheel_down != 0 ? kWheelNotch : 0);
   input.mouse_buttons = static_cast<std::uint8_t>(
