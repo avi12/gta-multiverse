@@ -9,8 +9,8 @@
 #include <span>
 
 #include "core/files/log.h"
-#include "core/files/shadow_copy.h"
 #include "core/memory/memory.h"
+#include "plugins/portals/gameplay/engines.h"
 #include "plugins/portals/gameplay/places.h"
 #include "plugins/portals/gameplay/travel.h"
 #include "portal/portal_math.h"
@@ -36,7 +36,6 @@ constexpr float kStartHeading = -std::numbers::pi_v<float> / 2.0f;
 constexpr float kViewingDistance = 9.0f;
 // Beyond this a guest is paused and its doorway not drawn.
 constexpr float kActiveDistance = 80.0f;
-constexpr std::uint64_t kEngineCheckMilliseconds = 1000;
 // Stands the current world's doorways in front of the player.
 constexpr int kPlaceHotkey = VK_F7;
 constexpr float kPlaceAhead = 4.0f;
@@ -48,37 +47,10 @@ constexpr float kInsideGain = 0.0f;
 constexpr float kInsideGain = 1.0f;
 #endif
 
-// Starts a guest from the engine DLL as it is now on disk.
-void StartGuest(World& world) {
-  world.engine_time = core::WriteTime(world.paths.engine);
-  world.guest.Start(world.paths, GameWindow(), Device());
-}
-
-// Restarts each guest whose engine was rebuilt, so engine changes reach the
-// running game.
-void SwapRebuiltEngines(Session& session) {
-  const std::uint64_t now = GetTickCount64();
-  const bool is_too_soon =
-      now - session.last_engine_check < kEngineCheckMilliseconds;
-  if (is_too_soon) {
-    return;
-  }
-  session.last_engine_check = now;
-  for (const auto& world : session.worlds) {
-    const std::uint64_t written = core::WriteTime(world->paths.engine);
-    const bool is_rebuilt = written != 0 && written != world->engine_time;
-    if (is_rebuilt) {
-      core::Log("swap: restarting %ls", world->paths.engine.filename().c_str());
-      world->guest.Stop();
-      StartGuest(*world);
-    }
-  }
-}
-
 void Boot(Session& session) {
   session.has_booted = true;
   for (const auto& world : session.worlds) {
-    StartGuest(*world);
+    StartGuest(*world, GameWindow(), Device());
   }
   // A swapped-in DLL keeps the rows, and leaves the player where they stand.
   if (session.hubs[kHostPlace].is_placed) {
@@ -163,7 +135,9 @@ void PlayInHost(Session& session, float seconds) {
     }
     return;
   }
-  SwapRebuiltEngines(session);
+  if (HasRebuiltEngine(session)) {
+    RestartRebuiltEngines(session, GameWindow(), Device());
+  }
   WakeGuests(session, seconds);
   const auto view = sa::ActiveCamera();
   if (!view) {
@@ -277,6 +251,12 @@ bool HasLeftGuest(Session& session, const multiverse::PlayerState& player,
 void PlayInGuest(Session& session, World& current, float seconds) {
   sa::FreezePlayer(true);       // Scripts may hand control back.
   sa::SetPlayerVisible(false);  // Or CJ shows in the doorway back.
+  // A rebuilt engine restarts from San Andreas, so go there for it.
+  if (HasRebuiltEngine(session)) {
+    Abandon(session);
+    session.last_engine_check = 0;  // Restart on the next frame.
+    return;
+  }
   std::array<portal::Anchor, multiverse::kMaxDoors> doors = {};
   std::size_t door_count = 0;
   for (std::size_t i_place = 0; i_place < PlaceCount(session); ++i_place) {
