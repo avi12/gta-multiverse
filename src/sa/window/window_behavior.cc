@@ -12,6 +12,7 @@
 #include "core/monitor.h"
 #include "sa/addresses.h"
 #include "sa/hooks/startup.h"
+#include "sa/window/camera_size.h"
 
 namespace multiverse::sa {
 namespace {
@@ -107,6 +108,7 @@ void ShapeGameWindow() {
   // The windowed video mode renders at RsGlobal's size (640x480 at start).
   *core::FromAddress<int*>(address::kRsGlobalWidth) = width;
   *core::FromAddress<int*>(address::kRsGlobalHeight) = height;
+  KeepCameraSized(width, height);
   core::Log("window: %s %dx%d at %d,%d%s",
             window_options.is_borderless ? "borderless" : "framed", width,
             height, origin.x, origin.y,

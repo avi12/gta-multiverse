@@ -60,6 +60,7 @@ target_link_libraries(test_host PRIVATE d3d9 dbghelp)
 add_library(multiverse_sa STATIC
   src/sa/boot/boot_flow.cc
   src/sa/world/camera.cc
+  src/sa/window/camera_size.cc
   src/sa/window/display_setup.cc
   src/sa/input/escape_guard.cc
   src/sa/hooks/frame_events.cc

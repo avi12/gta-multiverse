@@ -8,6 +8,7 @@
 #ifndef GTA_MULTIVERSE_SRC_SA_ADDRESSES_H_
 #define GTA_MULTIVERSE_SRC_SA_ADDRESSES_H_
 
+#include <array>
 #include <cstdint>
 
 #include "core/memory/patch.h"
@@ -65,6 +66,11 @@ inline constexpr Address kMenuActive = 0xBA67A4;
 inline constexpr Address kMenuSwitchToNewScreen = 0x573680;
 // int RwEngineGetNumVideoModes() (disasm, sizes the list at 0x745B1E).
 inline constexpr Address kRwEngineGetVideoModeCount = 0x7F2CC0;
+
+// The calls to CameraSize(camera, rect, view window, aspect) (0x72FC70,
+// disasm) with no rect, which then measures the camera's picture.
+inline constexpr std::array<Address, 5> kCameraSizeCalls = {
+    0x53D708, 0x53D7D3, 0x53E7E4, 0x53EB44, 0x53EC61};
 
 // RsGlobal.width / .height: the size the game renders at. Fullscreen modes
 // set them from the video mode (0x74633B, disasm); the windowed mode keeps
