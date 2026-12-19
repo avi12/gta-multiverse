@@ -21,8 +21,12 @@ use crate::share::{self, Block, HEIGHT, WIDTH};
 
 type Barrier = unsafe extern "system" fn(*mut c_void, u32, *const D3D12_RESOURCE_BARRIER);
 
-/// Copies still to be overtaken before one is read, so the GPU has done it.
-const RING: usize = 6;
+/// Buffers in turn, each a whole screen of depth: three are 100 MB at 4K.
+const RING: usize = 3;
+/// Host frames a copy must be old before it is read, so the GPU has done it.
+const SETTLED_AFTER: u64 = 2;
+/// Longer than the GPU can still be writing a buffer after the hook is gone.
+const DRAIN: std::time::Duration = std::time::Duration::from_secs(1);
 /// The narrowest depth image that can be the screen's.
 const SCREEN_WIDTH: u64 = 1920;
 /// Pixel or compute shaders reading.
@@ -33,6 +37,7 @@ const SHADER_READ: i32 = 0xC0;
 const CLEARED: f32 = 0.999;
 /// Points each way that are looked at to tell which pass an image is.
 const PROBES: usize = 8;
+static SLOT: AtomicPtr<*mut c_void> = AtomicPtr::new(std::ptr::null_mut());
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static FRAME_ID: AtomicU64 = AtomicU64::new(0);
 /// The widest screen-sized depth seen: smaller images are other passes, and a
@@ -100,6 +105,14 @@ fn take(
     };
     // Taken out, so that no lock is held across the calls into Direct3D.
     let slot = cell.lock().unwrap_or_else(PoisonError::into_inner).take();
+    let frame_id = FRAME_ID.load(Ordering::Acquire);
+    let is_pending = slot
+        .as_ref()
+        .is_some_and(|slot| frame_id.saturating_sub(slot.frame_id) < SETTLED_AFTER);
+    if is_pending {
+        *cell.lock().unwrap_or_else(PoisonError::into_inner) = slot;
+        return;
+    }
     if let Some(slot) = &slot {
         slot.read(WIDTH, HEIGHT, |sample| {
             let is_drawn = is_scene(&sample);
@@ -114,7 +127,7 @@ fn take(
     let Some(mut slot) = slot else {
         return;
     };
-    slot.frame_id = FRAME_ID.load(Ordering::Acquire);
+    slot.frame_id = frame_id;
     slot.record(list, source, state);
     *cell.lock().unwrap_or_else(PoisonError::into_inner) = Some(slot);
 }
@@ -169,8 +182,22 @@ fn patch() -> windows::core::Result<()> {
     let slot = (&raw const list.vtable().ResourceBarrier)
         .cast::<*mut c_void>()
         .cast_mut();
+    // SAFETY: readable and aligned: a slot of the loaded Direct3D 12 vtable.
+    ORIGINAL.store(unsafe { slot.read() }, Ordering::Release);
+    #[expect(clippy::as_conversions, reason = "a vtable slot holds a bare pointer")]
+    let replacement = hooked as *mut c_void;
+    SLOT.store(slot, Ordering::Release);
+    // SAFETY: the slot just read.
+    unsafe { write_slot(slot, replacement) }
+}
+
+/// Writes one vtable slot, lifting its protection for the write.
+///
+/// # Safety
+/// `slot` must point at a vtable entry of a loaded module.
+unsafe fn write_slot(slot: *mut *mut c_void, value: *mut c_void) -> windows::core::Result<()> {
     let mut old = PAGE_PROTECTION_FLAGS::default();
-    // SAFETY: one pointer inside the loaded Direct3D 12 vtable.
+    // SAFETY: one pointer, which the caller vouches for.
     unsafe {
         VirtualProtect(
             slot.cast(),
@@ -179,15 +206,35 @@ fn patch() -> windows::core::Result<()> {
             &raw mut old,
         )?;
     };
-    // SAFETY: readable, aligned and now writable.
-    ORIGINAL.store(unsafe { slot.read() }, Ordering::Release);
-    #[expect(clippy::as_conversions, reason = "a vtable slot holds a bare pointer")]
-    let replacement = hooked as *mut c_void;
-    // SAFETY: as above; an aligned pointer write is seen whole.
-    unsafe { slot.write(replacement) };
+    // SAFETY: aligned and now writable; an aligned pointer write is seen whole.
+    unsafe { slot.write(value) };
     // SAFETY: restores the protection just changed.
-    unsafe { VirtualProtect(slot.cast(), size_of::<usize>(), old, &raw mut old)? };
-    Ok(())
+    unsafe { VirtualProtect(slot.cast(), size_of::<usize>(), old, &raw mut old) }
+}
+
+/// Puts the vtable back and frees the buffers once the GPU is done with them.
+/// Does nothing to the vtable if another hook has gone on top of this one.
+pub(crate) fn stop() -> bool {
+    let slot = SLOT.load(Ordering::Acquire);
+    if slot.is_null() {
+        return false;
+    }
+    #[expect(clippy::as_conversions, reason = "compared with a vtable slot")]
+    let ours = hooked as *mut c_void;
+    // SAFETY: stored by `patch` from the live vtable.
+    let is_on_top = unsafe { slot.read() } == ours;
+    let original = ORIGINAL.load(Ordering::Acquire);
+    // SAFETY: the same slot, given back what it held.
+    if !is_on_top || unsafe { write_slot(slot, original) }.is_err() {
+        return false;
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(DRAIN);
+        for cell in &SLOTS {
+            cell.lock().unwrap_or_else(PoisonError::into_inner).take();
+        }
+    });
+    true
 }
 
 /// Installs the hook, once.
