@@ -20,6 +20,11 @@ constexpr std::uint64_t kProbeMs = 1000;
 // A peer that has sent nothing for this long is not publishing.
 constexpr std::uint64_t kPictureLifeMs = 2000;
 constexpr float kFarPlane = 1000.0f;
+// The peer's camera stands this high above the player's middle, in metres.
+constexpr float kHeadHeight = 0.8f;
+// How much wider than the player's the peer's camera sees, so a picture still
+// covers the doorway after the player's camera has turned on.
+constexpr float kViewMargin = 1.3f;
 
 // Whether the peer's process has ended. One yet to join has not.
 bool HasPeerExited(const bridge::SharedRegion& region) {
@@ -94,23 +99,28 @@ bool BridgeDoorway::Connect() {
 
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
+  // Turns with the player's camera but does not swing around them with it: a
+  // picture arrives late, and only a turn can be made up for exactly.
+  const core::View from = {core::Add(player, {0.0f, 0.0f, kHeadHeight}),
+                           view.forward, view.up,
+                           view.tan_half_vertical_fov * kViewMargin};
   // Counted first: in `a[++id] = {id}` the right side is read before the count.
   ++frame_id_;
-  requests_[frame_id_ % kRequestCount] = {frame_id_, view};
+  requests_[frame_id_ % kRequestCount] = {frame_id_, from};
   LARGE_INTEGER ticks = {};
   QueryPerformanceCounter(&ticks);
   const portal::Portal here = {.host = door_};
   const bridge::Pose pose = {
       .frame_id = frame_id_,
       .timestamp_ticks = static_cast<std::uint64_t>(ticks.QuadPart),
-      .camera_position = ToBridge(core::Subtract(view.position, door_.floor)),
-      .camera_right = ToBridge(core::Cross(view.forward, view.up)),
-      .camera_up = ToBridge(view.up),
-      .camera_forward = ToBridge(view.forward),
+      .camera_position = ToBridge(core::Subtract(from.position, door_.floor)),
+      .camera_right = ToBridge(core::Cross(from.forward, from.up)),
+      .camera_up = ToBridge(from.up),
+      .camera_forward = ToBridge(from.forward),
       .player_position = ToBridge(core::Subtract(player, door_.floor)),
       .player_heading = heading,
-      .vertical_fov = 2.0f * std::atan(view.tan_half_vertical_fov),
-      .near_plane = portal::GuestCamera(here, view).near_clip,
+      .vertical_fov = 2.0f * std::atan(from.tan_half_vertical_fov),
+      .near_plane = portal::GuestCamera(here, from).near_clip,
       .far_plane = kFarPlane,
       .crossings = crossings_};
   bridge::WritePose(region_->ChannelOf(bridge::Side::kHost), pose);
