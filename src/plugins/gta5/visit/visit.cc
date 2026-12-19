@@ -7,6 +7,7 @@
 #include <numbers>
 
 #include "core/files/log.h"
+#include "core/keys.h"
 #include "core/windows/foreground.h"
 #include "main.h"
 #include "natives.h"
@@ -19,6 +20,7 @@ namespace {
 constexpr ULONGLONG kCollisionMilliseconds = 5000;
 constexpr float kGroundSearchAbove = 2.0F;
 constexpr float kGroundReach = 10.0F;
+constexpr int kPlaceHotkey = VK_F7;
 constexpr float kDegreesPerRadian = 180.0F / std::numbers::pi_v<float>;
 constexpr float kHalfTurnDegrees = 180.0F;
 constexpr int kCylinderMarker = 1;
@@ -93,6 +95,23 @@ void Visit::Arrive(float heading) {
   core::Log("gta5: the player arrived at %.2f %.2f %.2f", at.x, at.y, at.z);
 }
 
+void Visit::PlaceDoorwayOnHotkey(DWORD front) {
+  const bool is_focused = front == GetCurrentProcessId();
+  const bool is_down =
+      is_focused && core::IsKeyHeld(GetAsyncKeyState(kPlaceHotkey));
+  const bool is_new_press = is_down && !is_hotkey_held_;
+  is_hotkey_held_ = is_down;
+  if (!is_new_press) {
+    return;
+  }
+  const Ped ped = PLAYER::PLAYER_PED_ID();
+  const Vector3 forward = ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
+  doorway_ = DoorwayAhead(PositionOf(ped), {forward.x, forward.y, 0.0F});
+  last_position_ = PositionOf(ped);
+  core::Log("gta5: doorway back at %.2f %.2f %.2f", doorway_.floor.x,
+            doorway_.floor.y, doorway_.floor.z);
+}
+
 bool Visit::Update(DWORD host_process) {
   const DWORD front = core::ForegroundProcess();
   has_been_in_front_ = has_been_in_front_ || front == GetCurrentProcessId();
@@ -103,6 +122,7 @@ bool Visit::Update(DWORD host_process) {
     return false;
   }
 
+  PlaceDoorwayOnHotkey(front);
   DrawDoorway(doorway_);
   const portal::Vector3 before = last_position_;
   last_position_ = PositionOf(PLAYER::PLAYER_PED_ID());

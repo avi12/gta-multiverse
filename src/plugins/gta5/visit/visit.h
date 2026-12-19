@@ -28,6 +28,10 @@ class Visit {
   portal::Vector3 last_position_ = {};
   bool is_active_ = false;
   bool has_been_in_front_ = false;
+  bool is_hotkey_held_ = false;
+
+  // F7: stands the doorway back ahead of the player, as in San Andreas.
+  void PlaceDoorwayOnHotkey(DWORD front);
 };
 
 }  // namespace multiverse::gta5

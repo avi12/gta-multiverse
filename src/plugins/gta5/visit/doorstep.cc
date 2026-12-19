@@ -12,6 +12,7 @@ namespace {
 
 constexpr float kPastDoorway = 1.0F;
 constexpr float kBodyHeight = 1.0F;  // A ped's centre above its feet.
+constexpr float kPlaceAhead = 4.0F;
 
 }  // namespace
 
@@ -27,6 +28,15 @@ portal::Vector3 ArrivalPoint(const portal::Anchor& doorway) {
   return {doorway.floor.x - (back.x * kPastDoorway),
           doorway.floor.y - (back.y * kPastDoorway),
           doorway.floor.z + kBodyHeight};
+}
+
+portal::Anchor DoorwayAhead(const portal::Vector3& centre,
+                            const portal::Vector3& forward) {
+  const float heading = portal::HeadingOf(forward);
+  const portal::Vector3 ahead = portal::Facing(heading);
+  return {{centre.x + (ahead.x * kPlaceAhead),
+           centre.y + (ahead.y * kPlaceAhead), centre.z - kBodyHeight},
+          heading};
 }
 
 }  // namespace multiverse::gta5
