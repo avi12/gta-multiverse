@@ -27,7 +27,7 @@ struct IDirect3DTexture9;
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 2;
+constexpr uint32_t kEngineApiVersion = 3;
 
 // Number of virtual-key slots in an input frame.
 constexpr int kKeyCount = 256;
@@ -57,6 +57,9 @@ struct CameraOverride {
   float forward[3];
   float up[3];
   float fov_degrees;
+  // Geometry nearer than this is cut away, so nothing between the camera and
+  // the portal shows through it. Zero keeps the guest's own near plane.
+  float near_clip;
   uint8_t enabled;  // Zero: the guest uses its own camera.
 };
 

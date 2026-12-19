@@ -118,6 +118,18 @@ bool MultiverseGuestIsPortalView(void) {
 // Called by CCamera::Process after it has placed the camera.
 bool MultiverseGuestOverrideCamera(CMatrix& matrix) {
   const multiverse::CameraOverride& camera = multiverse_guest::State().camera;
+  // The game's own near plane, to restore after a portal view.
+  static float own_near_clip = 0.0f;
+  const bool clip = camera.enabled != 0 && camera.near_clip > 0.0f;
+  if (clip) {
+    if (own_near_clip == 0.0f) {
+      own_near_clip = RwCameraGetNearClipPlane(TheCamera.m_pRwCamera);
+    }
+    RwCameraSetNearClipPlane(TheCamera.m_pRwCamera, camera.near_clip);
+  } else if (own_near_clip != 0.0f) {
+    RwCameraSetNearClipPlane(TheCamera.m_pRwCamera, own_near_clip);
+    own_near_clip = 0.0f;
+  }
   if (camera.enabled == 0) return false;
   const CVector forward(camera.forward[0], camera.forward[1],
                         camera.forward[2]);
