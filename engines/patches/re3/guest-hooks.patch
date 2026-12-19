@@ -156,58 +156,63 @@ index ed5580f..f69140b 100644
 +#endif
  #ifdef _WIN32
 diff --git a/src/core/main.cpp b/src/core/main.cpp
-index 7d59307..a2b1730 100644
+index 7d59307..17de339 100644
 --- a/src/core/main.cpp
 +++ b/src/core/main.cpp
-@@ -1549,2 +1549,12 @@ Render2dStuffAfterFade(void)
+@@ -1549,2 +1549,13 @@ Render2dStuffAfterFade(void)
  
 +#ifdef MULTIVERSE_GUEST
 +// True while the host looks in through a portal: the world only, without
 +// HUD, cutscene borders, motion blur or fades.
 +bool MultiverseGuestIsPortalView(void);
 +void MultiverseGuestAfterWorld(void);
++void MultiverseGuestRenderColourFilter(void);
 +#define PORTAL_VIEW MultiverseGuestIsPortalView()
 +#else
 +#define PORTAL_VIEW false
 +#endif
 +
  void
-@@ -1621,3 +1631,3 @@ Idle(void *arg)
+@@ -1621,3 +1632,3 @@ Idle(void *arg)
  	if((!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bRenderGameInMenu) &&
 -	   TheCamera.GetScreenFadeStatus() != FADE_2)
 +	   (TheCamera.GetScreenFadeStatus() != FADE_2 || PORTAL_VIEW))
  	{
-@@ -1683,2 +1693,5 @@ Idle(void *arg)
+@@ -1683,2 +1694,5 @@ Idle(void *arg)
  		RenderEffects();
 +#ifdef MULTIVERSE_GUEST
 +		MultiverseGuestAfterWorld();
 +#endif
  
-@@ -1695,3 +1708,4 @@ Idle(void *arg)
+@@ -1695,3 +1709,8 @@ Idle(void *arg)
  		tbStartTimer(0, "RenderMotionBlur");
 -		TheCamera.RenderMotionBlur();
-+		if(!PORTAL_VIEW)
++#ifdef MULTIVERSE_GUEST
++		if(PORTAL_VIEW)
++			MultiverseGuestRenderColourFilter();
++		else
++#endif
 +			TheCamera.RenderMotionBlur();
  		tbEndTimer("RenderMotionBlur");
-@@ -1699,3 +1713,4 @@ Idle(void *arg)
+@@ -1699,3 +1718,4 @@ Idle(void *arg)
  		tbStartTimer(0, "Render2dStuff");
 -		Render2dStuff();
 +		if(!PORTAL_VIEW)
 +			Render2dStuff();
  		tbEndTimer("Render2dStuff");
-@@ -1718,3 +1733,4 @@ Idle(void *arg)
+@@ -1718,3 +1738,4 @@ Idle(void *arg)
  	tbStartTimer(0, "RenderMenus");
 -	RenderMenus();
 +	if(!PORTAL_VIEW)
 +		RenderMenus();
  	tbEndTimer("RenderMenus");
-@@ -1727,3 +1743,4 @@ Idle(void *arg)
+@@ -1727,3 +1748,4 @@ Idle(void *arg)
  	tbStartTimer(0, "DoFade");
 -	DoFade();
 +	if(!PORTAL_VIEW)
 +		DoFade();
  	tbEndTimer("DoFade");
-@@ -1731,3 +1748,4 @@ Idle(void *arg)
+@@ -1731,3 +1753,4 @@ Idle(void *arg)
  	tbStartTimer(0, "Render2dStuff-Fade");
 -	Render2dStuffAfterFade();
 +	if(!PORTAL_VIEW)

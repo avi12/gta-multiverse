@@ -12,6 +12,7 @@
 
 #include "Camera.h"
 #include "Draw.h"
+#include "postfx.h"
 
 #include "multiverse_guest/engine/engine_state.h"
 #include "multiverse_guest/exit_door.h"
@@ -43,6 +44,15 @@ void MultiverseGuestAfterWorld() {
   for (uint32_t i_door = 0; i_door < state.door_count; ++i_door) {
     multiverse_guest::DrawExitDoor(state.device, state.doors[i_door], scene);
   }
+}
+
+// Called by Idle() for a portal view: the world's colour filter, without the
+// trail of earlier frames, which a doorway's moving camera would smear.
+void MultiverseGuestRenderColourFilter() {
+  const auto own_motion_blur = CPostFX::MotionBlurOn;
+  CPostFX::MotionBlurOn = false;
+  TheCamera.RenderMotionBlur();
+  CPostFX::MotionBlurOn = own_motion_blur;
 }
 
 // Called by CCamera::Process after it has placed the camera.
