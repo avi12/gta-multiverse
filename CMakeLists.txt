@@ -177,3 +177,6 @@ install(FILES
           ${PROJECT_SOURCE_DIR}/build/openal/multiverse_openal.dll
           ${REVC}/mpg123/dist/Win32/libmpg123-0.dll
         DESTINATION scripts/multiverse COMPONENT live OPTIONAL)
+
+# The cross-process frame bridge, built on request (tools/bridge_test/run.cmd).
+add_subdirectory(tools/bridge_test EXCLUDE_FROM_ALL)
