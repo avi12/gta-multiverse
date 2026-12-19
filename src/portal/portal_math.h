@@ -6,16 +6,14 @@
 
 #include <array>
 
+#include "core/geometry.h"
 #include "engine_api/engine_api.h"
 
 namespace multiverse::portal {
 
 // Both worlds are Z-up; a heading of 0 faces +Y and turns counter-clockwise.
-struct Vector3 {
-  float x;
-  float y;
-  float z;
-};
+using core::Vector3;
+using core::View;
 
 // A spot on the ground and the direction of travel through the doorway there.
 struct Anchor {
@@ -31,15 +29,6 @@ struct Portal {
   Anchor guest{};
   float width = kDoorwayWidth;
   float height = kDoorwayHeight;
-};
-
-// The host's camera: unit forward and up vectors, and the tangent of half its
-// vertical field of view.
-struct View {
-  Vector3 position;
-  Vector3 forward;
-  Vector3 up;
-  float tan_half_vertical_fov;
 };
 
 // The unit vector a heading faces.

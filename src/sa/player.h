@@ -5,14 +5,11 @@
 
 #include <optional>
 
+#include "core/geometry.h"
+
 namespace multiverse::sa {
 
-struct Vector3 {
-  float x;
-  float y;
-  float z;
-};
-static_assert(sizeof(Vector3) == 3 * sizeof(float));
+using core::Vector3;
 
 // Position of the local player (CJ).
 Vector3 PlayerPosition();

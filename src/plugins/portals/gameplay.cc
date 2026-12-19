@@ -75,11 +75,6 @@ float SecondsSinceLastFrame(Session& session) {
   return seconds < kMaxStepSeconds ? seconds : kMaxStepSeconds;
 }
 
-Vector3 HostPlayer() {
-  const sa::Vector3 position = sa::PlayerPosition();
-  return {position.x, position.y, position.z};
-}
-
 // The point `metres` past an anchor (behind it when negative), at body height.
 Vector3 Beyond(const portal::Anchor& anchor, float metres) {
   const Vector3 forward = portal::Facing(anchor.heading);
@@ -89,18 +84,6 @@ Vector3 Beyond(const portal::Anchor& anchor, float metres) {
 
 multiverse::PlayerState Pose(const Vector3& position, float heading) {
   return {{position.x, position.y, position.z}, heading};
-}
-
-std::optional<portal::View> HostView() {
-  const auto camera = sa::ActiveCamera();
-  if (!camera) {
-    return std::nullopt;
-  }
-  return portal::View{
-      {camera->position.x, camera->position.y, camera->position.z},
-      {camera->forward.x, camera->forward.y, camera->forward.z},
-      {camera->up.x, camera->up.y, camera->up.z},
-      camera->tan_half_vertical_fov};
 }
 
 // The host side of doorway `index` of `count`, side by side across the road.
@@ -199,7 +182,7 @@ void PlayInside(Session& session, float seconds) {
 // One frame on Grove Street: each doorway in sight shows its world.
 void PlayOutside(Session& session, float seconds) {
   const Vector3 before = session.host_player;
-  session.host_player = HostPlayer();
+  session.host_player = sa::PlayerPosition();
   const bool has_jumped =
       std::hypot(session.host_player.x - before.x,
                  session.host_player.y - before.y) > kTeleportDistance;
@@ -211,7 +194,7 @@ void PlayOutside(Session& session, float seconds) {
     }
     return;
   }
-  const auto view = HostView();
+  const auto view = sa::ActiveCamera();
   for (std::size_t i_world = 0; i_world < session.worlds.size(); ++i_world) {
     World& world = *session.worlds[i_world];
     if (!world.guest.IsRunning()) {

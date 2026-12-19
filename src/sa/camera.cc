@@ -24,7 +24,7 @@ Value Read(std::uintptr_t address) {
 
 }  // namespace
 
-std::optional<CameraState> ActiveCamera() {
+std::optional<core::View> ActiveCamera() {
   const auto camera =
       Read<std::uintptr_t>(address::kTheCamera + kRwCameraInCamera);
   const bool is_camera_missing = camera == 0;
@@ -36,10 +36,10 @@ std::optional<CameraState> ActiveCamera() {
   if (is_frame_missing) {
     return std::nullopt;
   }
-  return CameraState{Read<Vector3>(frame + kPositionInFrame),
-                     Read<Vector3>(frame + kAtInFrame),
-                     Read<Vector3>(frame + kUpInFrame),
-                     Read<float>(camera + kViewWindowHeightInRwCamera)};
+  return core::View{Read<core::Vector3>(frame + kPositionInFrame),
+                    Read<core::Vector3>(frame + kAtInFrame),
+                    Read<core::Vector3>(frame + kUpInFrame),
+                    Read<float>(camera + kViewWindowHeightInRwCamera)};
 }
 
 }  // namespace multiverse::sa

@@ -5,19 +5,12 @@
 
 #include <optional>
 
-#include "sa/player.h"
+#include "core/geometry.h"
 
 namespace multiverse::sa {
 
-struct CameraState {
-  Vector3 position;
-  Vector3 forward;
-  Vector3 up;
-  float tan_half_vertical_fov;
-};
-
 // Empty until the game has created its camera.
-std::optional<CameraState> ActiveCamera();
+std::optional<core::View> ActiveCamera();
 
 }  // namespace multiverse::sa
 

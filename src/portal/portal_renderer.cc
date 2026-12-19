@@ -65,54 +65,55 @@ void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
   device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, screen, sizeof(ScreenVertex));
 }
 
-}  // namespace
-
-void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
-                IDirect3DTexture9* guest_frame) {
-  IDirect3DStateBlock9* state = nullptr;
-  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) {
-    return;
-  }
-  device->Clear(0, nullptr, D3DCLEAR_STENCIL, 0, 1.0f, 0);
+// Fixed function, with nothing that would discard or alter the guest's pixels.
+void UsePlainPipeline(IDirect3DDevice9* device) {
   device->SetVertexShader(nullptr);
   device->SetPixelShader(nullptr);
-  device->SetTexture(0, nullptr);
   device->SetRenderState(D3DRS_LIGHTING, FALSE);
   device->SetRenderState(D3DRS_FOGENABLE, FALSE);
   device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
   device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
   device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
   device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-  device->SetRenderState(D3DRS_STENCILENABLE, TRUE);
-  device->SetRenderState(D3DRS_TWOSIDEDSTENCILMODE, FALSE);
-  device->SetRenderState(D3DRS_STENCILREF, kStencilMark);
-  device->SetRenderState(D3DRS_STENCILMASK, kStencilAllBits);
-  device->SetRenderState(D3DRS_STENCILWRITEMASK, kStencilAllBits);
-  device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-  device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-  MarkDoorway(device, portal);
-  FillDoorway(device, guest_frame);
+}
+
+// Runs `draw` and then puts every device state back.
+template <typename Draw>
+void KeepingState(IDirect3DDevice9* device, Draw draw) {
+  IDirect3DStateBlock9* state = nullptr;
+  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) {
+    return;
+  }
+  UsePlainPipeline(device);
+  draw();
   state->Apply();
   state->Release();
 }
 
+}  // namespace
+
+void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
+                IDirect3DTexture9* guest_frame) {
+  KeepingState(device, [&] {
+    device->Clear(0, nullptr, D3DCLEAR_STENCIL, 0, 1.0f, 0);
+    device->SetTexture(0, nullptr);
+    device->SetRenderState(D3DRS_STENCILENABLE, TRUE);
+    device->SetRenderState(D3DRS_TWOSIDEDSTENCILMODE, FALSE);
+    device->SetRenderState(D3DRS_STENCILREF, kStencilMark);
+    device->SetRenderState(D3DRS_STENCILMASK, kStencilAllBits);
+    device->SetRenderState(D3DRS_STENCILWRITEMASK, kStencilAllBits);
+    device->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+    device->SetRenderState(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+    MarkDoorway(device, portal);
+    FillDoorway(device, guest_frame);
+  });
+}
+
 void DrawFullScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
-  IDirect3DStateBlock9* state = nullptr;
-  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) {
-    return;
-  }
-  device->SetVertexShader(nullptr);
-  device->SetPixelShader(nullptr);
-  device->SetRenderState(D3DRS_LIGHTING, FALSE);
-  device->SetRenderState(D3DRS_FOGENABLE, FALSE);
-  device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-  device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-  device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-  device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
-  device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
-  FillDoorway(device, guest_frame);
-  state->Apply();
-  state->Release();
+  KeepingState(device, [&] {
+    device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+    FillDoorway(device, guest_frame);
+  });
 }
 
 }  // namespace multiverse::portal
