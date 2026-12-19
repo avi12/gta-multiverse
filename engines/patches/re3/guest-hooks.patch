@@ -219,7 +219,7 @@ index 7d59307..17de339 100644
 +		Render2dStuffAfterFade();
  	tbEndTimer("Render2dStuff-Fade");
 diff --git a/src/core/re3.cpp b/src/core/re3.cpp
-index f27f10f..7f255f3 100644
+index f27f10f..ae47e38 100644
 --- a/src/core/re3.cpp
 +++ b/src/core/re3.cpp
 @@ -129,3 +129,3 @@ CustomFrontendOptionsPopulate(void)
@@ -227,7 +227,7 @@ index f27f10f..7f255f3 100644
 -	fd = CFileMgr::OpenFile("neo/neo.txd","r");
 +	fd = CFileMgr::OpenFile(CustomPipes::NeoFile("neo/neo.txd"),"r");
  	if (fd) {
-@@ -554,2 +554,60 @@ bool LoadINISettings()
+@@ -554,2 +554,53 @@ bool LoadINISettings()
  
 +#ifdef MULTIVERSE_GUEST
 +extern const char *const gMultiverseIniName = "re3.ini";
@@ -258,15 +258,8 @@ index f27f10f..7f255f3 100644
 +	ReadIniIfExists("Display", "DrawDistance", &FrontEndMenuManager.m_PrefsLOD);
 +	CRenderer::ms_lodDistScale = FrontEndMenuManager.m_PrefsLOD;
 +
-+	bool trails = CMBlur::BlurOn;
-+	ReadIniIfExists("Graphics", "Trails", &trails);
-+	if (trails != CMBlur::BlurOn) {
-+		CMBlur::BlurOn = trails;
-+		if (trails)
-+			CMBlur::MotionBlurOpen(Scene.camera);
-+		else
-+			CMBlur::MotionBlurClose();
-+	}
++	// Trails is left alone: its handler closed the colour filter's buffers
++	// while they were in use, and the next frame crashed.
 +
 +#ifdef CUSTOM_FRONTEND_OPTIONS
 +	for (int i = 0; i < MENUPAGES; i++) {
@@ -288,7 +281,7 @@ index f27f10f..7f255f3 100644
 +#endif
 +
  void SaveINISettings()
-@@ -1078,2 +1136,15 @@ static char re3_buff[re3_buffsize];
+@@ -1078,2 +1129,15 @@ static char re3_buff[re3_buffsize];
  
 +#if defined MULTIVERSE_GUEST && !defined MASTER
 +// Guests run inside the host's process, so a failed check becomes an
@@ -304,13 +297,13 @@ index f27f10f..7f255f3 100644
 +#endif
 +
  #ifndef MASTER
-@@ -1107,2 +1178,5 @@ void re3_assert(const char *expr, const char *filename, unsigned int lineno, con
+@@ -1107,2 +1171,5 @@ void re3_assert(const char *expr, const char *filename, unsigned int lineno, con
  
 +#ifdef MULTIVERSE_GUEST
 +	MultiverseGuestFail(re3_buff);	// a dialog would block the host
 +#endif
  	nCode = ::MessageBoxA(nil, re3_buff, "RE3 Assertion Failed!",
-@@ -1182,2 +1256,5 @@ void re3_usererror(const char *format, ...)
+@@ -1182,2 +1249,5 @@ void re3_usererror(const char *format, ...)
  	
 +#ifdef MULTIVERSE_GUEST
 +	MultiverseGuestFail(re3_buff);	// a dialog would block the host
