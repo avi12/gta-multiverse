@@ -145,6 +145,9 @@ inline constexpr Address kGameProcessCall = 0x53E981;
 // `call RenderScene` (0x53DF40, sdk) in Idle: the world, without effects or
 // the HUD (disasm).
 inline constexpr Address kRenderSceneCall = 0x53EABF;
+// `call RenderEffects` (0x53E170, sdk) in Idle: coronas, the sun's glare and
+// particles over the drawn world, before the HUD (disasm).
+inline constexpr Address kRenderEffectsCall = 0x53EAD3;
 // `call Render2dStuff` (0x53E230, sdk) in Idle: the HUD (disasm).
 inline constexpr Address kRender2dStuffCall = 0x53EB12;
 // CPad::NewMouseControllerState (sdk), and the preferences CPad::UpdateMouse
@@ -171,6 +174,21 @@ inline constexpr Address kSetMusicMasterVolume = 0x506DE0;
 // unsigned char CClock::ms_nGameClockHours / ms_nGameClockMinutes (sdk).
 inline constexpr Address kClockHours = 0xB70153;
 inline constexpr Address kClockMinutes = 0xB70152;
+
+// --- Sky and lights (for the Remix bridge) -------------------------------
+
+// CVector CTimeCycle::m_VectorToSun[16], towards the sun, indexed by
+// int CTimeCycle::m_CurrentStoredValue (sdk CTimeCycle.cpp).
+inline constexpr Address kVectorToSun = 0xB7CA50;
+inline constexpr Address kTimeCycleStoredValue = 0xB79FD0;
+// CColourSet CTimeCycle::m_CurrentColours (sdk CTimeCycle.cpp).
+inline constexpr Address kCurrentColours = 0xB7C4A0;
+// float CWeather::Foggyness / CloudCoverage (sdk CWeather.cpp).
+inline constexpr Address kWeatherFoggyness = 0xC81300;
+inline constexpr Address kWeatherCloudCoverage = 0xC81304;
+// CRegisteredCorona CCoronas::aCoronas[64] (sdk CCoronas.cpp).
+inline constexpr Address kCoronas = 0xC3E058;
+inline constexpr int kCoronaCount = 64;
 
 // --- Player and camera --------------------------------------------------
 
