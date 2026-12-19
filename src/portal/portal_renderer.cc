@@ -29,10 +29,14 @@ constexpr DWORD kProjectedFormat =
 // Half the frame: its middle, and its half-width, in texture coordinates.
 constexpr float kHalf = 0.5f;
 
-// How far beyond the doorway, in metres, the picture's scenery is taken to
-// stand: about the depth of a street. Right for any eye while the picture was
-// drawn from it; otherwise what stands near this depth holds still.
+// The picture's scenery is taken to be a street: level with the doorway's floor,
+// and closed this far beyond the doorway, in metres. Right for any eye while the
+// picture was drawn from it; otherwise what lies on those holds still.
 constexpr float kSceneDepth = 25.0f;
+// The doorway is drawn in this many pieces each way, so that each follows the
+// floor or the far side as it should.
+constexpr int kColumns = 16;
+constexpr int kRows = 48;
 // Closer to the doorway than this, the eye counts as this far from it.
 constexpr float kMinimumEyeDistance = 0.5f;
 
@@ -93,45 +97,85 @@ void FillScreen(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
   device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, screen, sizeof(ScreenVertex));
 }
 
+// Where each point of the doorway is found in a picture.
+class Lookup {
+ public:
+  Lookup(const Portal& portal, const Picture& picture, const Vector3& eye)
+      : view_(picture.view),
+        eye_(eye),
+        right_(Cross(picture.view.forward, picture.view.up)),
+        floor_(portal.host.floor.z),
+        y_scale_(kHalf / picture.view.tan_half_vertical_fov) {
+    D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
+    picture.frame->GetLevelDesc(0, &desc);
+    const float width = static_cast<float>(desc.Width);
+    const float height = static_cast<float>(desc.Height);
+    x_scale_ = y_scale_ * height / width;
+    // Direct3D 9 puts pixel centres half a pixel off the texel centres.
+    middle_u_ = kHalf + kHalf / width;
+    middle_v_ = kHalf + kHalf / height;
+    const float to_door = std::max(
+        Dot(Subtract(portal.host.floor, eye), Facing(portal.host.heading)),
+        kMinimumEyeDistance);
+    far_reach_ = (to_door + kSceneDepth) / to_door;
+  }
+
+  // Looked up where the eye's ray through `point` meets the scenery.
+  [[nodiscard]] ProjectedVertex At(const Vector3& point) const {
+    const Vector3 ray = Subtract(point, eye_);
+    // A ray going down ends on the floor, if that comes first.
+    const bool is_downward = ray.z < 0.0f;
+    const float floor_reach =
+        is_downward ? (floor_ - eye_.z) / ray.z : far_reach_;
+    const float reach = std::clamp(floor_reach, 1.0f, far_reach_);
+    const Vector3 offset =
+        Subtract(Add(eye_, Scale(ray, reach)), view_.position);
+    const float depth = Dot(offset, view_.forward);
+    return {point, Dot(offset, right_) * x_scale_ + depth * middle_u_,
+            -Dot(offset, view_.up) * y_scale_ + depth * middle_v_, depth};
+  }
+
+ private:
+  View view_;
+  Vector3 eye_;
+  Vector3 right_;
+  float floor_;
+  float y_scale_;
+  float x_scale_ = 0.0f;
+  float middle_u_ = 0.0f;
+  float middle_v_ = 0.0f;
+  float far_reach_ = 1.0f;
+};
+
 // Paints the picture onto the marked doorway, each point of it taken from where
 // the picture's camera saw that point.
 void ProjectOntoDoorway(IDirect3DDevice9* device, const Portal& portal,
                         const Picture& picture, const Vector3& eye) {
-  D3DSURFACE_DESC desc = {.Type = D3DRTYPE_SURFACE};
-  picture.frame->GetLevelDesc(0, &desc);
-  const float width = static_cast<float>(desc.Width);
-  const float height = static_cast<float>(desc.Height);
-  const View& view = picture.view;
-  const Vector3 right = Cross(view.forward, view.up);
-  const float y_scale = kHalf / view.tan_half_vertical_fov;
-  const float x_scale = y_scale * height / width;
+  const Lookup lookup(portal, picture, eye);
   const std::array<Vector3, 4> corners = Corners(portal);
-  std::array<ProjectedVertex, 4> strip = {};
-  // Each corner is looked up where the eye's ray through it meets the scenery.
-  const float to_door = std::max(
-      Dot(Subtract(portal.host.floor, eye), Facing(portal.host.heading)),
-      kMinimumEyeDistance);
-  const float reach = (to_door + kSceneDepth) / to_door;
-  for (std::size_t i = 0; i < corners.size(); ++i) {
-    const Vector3 ray = Subtract(corners[i], eye);
-    const Vector3 seen = {eye.x + ray.x * reach, eye.y + ray.y * reach,
-                          eye.z + ray.z * reach};
-    const Vector3 offset = Subtract(seen, view.position);
-    const float depth = Dot(offset, view.forward);
-    // Direct3D 9 puts pixel centres half a pixel off the texel centres.
-    strip[i] = {
-        corners[i],
-        Dot(offset, right) * x_scale + depth * (kHalf + kHalf / width),
-        -Dot(offset, view.up) * y_scale + depth * (kHalf + kHalf / height),
-        depth};
-  }
+  const Vector3 across = Subtract(corners[2], corners[0]);
+  const Vector3 upward = Subtract(corners[1], corners[0]);
   device->SetFVF(kProjectedFormat);
   device->SetTransform(D3DTS_TEXTURE0, &kIdentity);
   SampleFrame(device, picture.frame, D3DTEXF_LINEAR);
   device->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
                                D3DTTFF_COUNT3 | D3DTTFF_PROJECTED);
-  device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, strip.data(),
-                          sizeof(ProjectedVertex));
+  std::array<ProjectedVertex, std::size_t{2} * (kColumns + 1)> strip = {};
+  for (int i_row = 0; i_row < kRows; ++i_row) {
+    const float low = static_cast<float>(i_row) / static_cast<float>(kRows);
+    const float high =
+        static_cast<float>(i_row + 1) / static_cast<float>(kRows);
+    for (int i = 0; i <= kColumns; ++i) {
+      const Vector3 base = Add(
+          corners[0],
+          Scale(across, static_cast<float>(i) / static_cast<float>(kColumns)));
+      const auto first = static_cast<std::size_t>(i) * 2;
+      strip[first] = lookup.At(Add(base, Scale(upward, low)));
+      strip[first + 1] = lookup.At(Add(base, Scale(upward, high)));
+    }
+    device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, kColumns * 2, strip.data(),
+                            sizeof(ProjectedVertex));
+  }
 }
 
 // Fixed function, with nothing that would discard or alter the guest's pixels.

@@ -24,8 +24,8 @@ constexpr float kFarPlane = 1000.0f;
 // The newest delay's share of the running figure.
 constexpr float kLeadWeight = 0.1f;
 constexpr float kMaxLeadFrames = 12.0f;
-// A camera that moved further than this in a frame was cut, not moved.
-constexpr float kMaxStep = 1.0f;
+// A camera that moved further than this over those frames was cut, not moved.
+constexpr float kMaxStep = 4.0f;
 
 // Whether the peer's process has ended. One yet to join has not.
 bool HasPeerExited(const bridge::SharedRegion& region) {
@@ -122,8 +122,10 @@ bool BridgeDoorway::Connect() {
 
 void BridgeDoorway::SendPose(const core::View& view,
                              const core::Vector3& player, float heading) {
-  const core::View ahead = Predicted(last_view_, view, lead_frames_);
-  last_view_ = view;
+  core::View& oldest = recent_views_[frame_id_ % kSpan];
+  const core::View ahead =
+      Predicted(oldest, view, lead_frames_ / static_cast<float>(kSpan));
+  oldest = view;
   // Counted first: in `a[++id] = {id}` the right side is read before the count.
   ++frame_id_;
   requests_[frame_id_ % kRequestCount] = {frame_id_, ahead};
