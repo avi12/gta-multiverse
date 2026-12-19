@@ -21,8 +21,12 @@ class ScopedHostState {
     device_->SetRenderTarget(0, color_);
     device_->SetDepthStencilSurface(depth_);
     state_->Apply();
-    if (color_ != nullptr) color_->Release();
-    if (depth_ != nullptr) depth_->Release();
+    if (color_ != nullptr) {
+      color_->Release();
+    }
+    if (depth_ != nullptr) {
+      depth_->Release();
+    }
   }
   ScopedHostState(const ScopedHostState&) = delete;
   ScopedHostState& operator=(const ScopedHostState&) = delete;
@@ -72,7 +76,9 @@ bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
 
 bool GuestWorld::CreateResources() {
   IDirect3DSurface9* host_color = nullptr;
-  if (FAILED(device_->GetRenderTarget(0, &host_color))) return false;
+  if (FAILED(device_->GetRenderTarget(0, &host_color))) {
+    return false;
+  }
   D3DSURFACE_DESC desc = {};
   host_color->GetDesc(&desc);
   host_color->Release();
@@ -88,9 +94,15 @@ bool GuestWorld::CreateResources() {
 }
 
 void GuestWorld::ReleaseResources() {
-  if (host_state_ != nullptr) host_state_->Release();
-  if (depth_ != nullptr) depth_->Release();
-  if (target_ != nullptr) target_->Release();
+  if (host_state_ != nullptr) {
+    host_state_->Release();
+  }
+  if (depth_ != nullptr) {
+    depth_->Release();
+  }
+  if (target_ != nullptr) {
+    target_->Release();
+  }
   host_state_ = nullptr;
   depth_ = nullptr;
   target_ = nullptr;
@@ -98,7 +110,9 @@ void GuestWorld::ReleaseResources() {
 
 bool GuestWorld::Start(const GuestPaths& paths, HWND window,
                        IDirect3DDevice9* device) {
-  if (running_) return true;
+  if (running_) {
+    return true;
+  }
   device_ = device;
   if (!LoadEngine(paths.engine) || !CreateResources()) {
     core::Log("guest: could not set up %ls", paths.engine.c_str());
@@ -119,18 +133,24 @@ bool GuestWorld::Start(const GuestPaths& paths, HWND window,
   params.height = height_;
   {
     const ScopedHostState host(device_, host_state_);
-    running_ = Guarded([&] { return exports_.init(&params); });
+    running_ = Guarded([&] {
+      return exports_.init(&params);
+    });
   }
   core::Log("guest: %ls %s", paths.engine.c_str(),
             running_ ? "started" : "failed to start");
-  if (!running_) ReleaseResources();
+  if (!running_) {
+    ReleaseResources();
+  }
   return running_;
 }
 
 void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
                       float audio_gain) {
-  if (!running_) return;
+  if (!running_) {
+    return;
+  }
   multiverse::StepParams params = {};
   params.dt_seconds = dt_seconds;
   params.target = target_;
@@ -138,7 +158,9 @@ void GuestWorld::Step(float dt_seconds,
   params.camera = &camera;
   params.audio_gain = audio_gain;
   const ScopedHostState host(device_, host_state_);
-  if (!Guarded([&] { return exports_.step(&params); })) {
+  if (!Guarded([&] {
+        return exports_.step(&params);
+      })) {
     // Its state is unknown after a fault, so it is never called again.
     running_ = false;
     core::Log("guest: step failed; portal closed");

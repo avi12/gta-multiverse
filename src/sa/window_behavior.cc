@@ -41,7 +41,9 @@ using ClipCursorFn = decltype(&ClipCursor);
 BOOL CALLBACK FindGameWindow(HWND window, LPARAM found) {
   wchar_t class_name[64] = {};
   GetClassNameW(window, class_name, static_cast<int>(std::size(class_name)));
-  if (wcscmp(class_name, kGameWindowClass) != 0) return TRUE;
+  if (wcscmp(class_name, kGameWindowClass) != 0) {
+    return TRUE;
+  }
   *reinterpret_cast<HWND*>(found) = window;
   return FALSE;
 }
@@ -60,7 +62,9 @@ POINT WindowOrigin(const RECT& monitor, const RECT& frame) {
             GetSystemMetrics(SM_YVIRTUALSCREEN) - kOffscreenMargin -
                 (frame.bottom - frame.top)};
   }
-  if (window_options.borderless) return {monitor.left, monitor.top};
+  if (window_options.borderless) {
+    return {monitor.left, monitor.top};
+  }
   RECT current = {};
   GetWindowRect(game_window, &current);
   return {current.left, current.top};
@@ -84,7 +88,9 @@ void ShapeGameWindow() {
       window_options.borderless ? kBorderlessStyle : kFramedStyle;
   DWORD ex_style = static_cast<DWORD>(GetWindowLongW(game_window, GWL_EXSTYLE));
   ex_style &= ~WS_EX_TOPMOST;
-  if (window_options.offscreen) ex_style |= kOffscreenExStyle;
+  if (window_options.offscreen) {
+    ex_style |= kOffscreenExStyle;
+  }
   SetWindowLongW(game_window, GWL_STYLE, static_cast<LONG>(style));
   SetWindowLongW(game_window, GWL_EXSTYLE, static_cast<LONG>(ex_style));
   RECT frame = {0, 0, width, height};
@@ -123,25 +129,33 @@ BOOL WINAPI ShowGameWindow(HWND window, int command) {
 
 // Test runs never take focus; a normal run behaves like the game.
 BOOL WINAPI SetGameForeground(HWND window) {
-  if (window_options.offscreen) return TRUE;
+  if (window_options.offscreen) {
+    return TRUE;
+  }
   return reinterpret_cast<SetForegroundWindowFn>(
       original_set_foreground_window)(window);
 }
 
 HWND WINAPI SetGameFocus(HWND window) {
-  if (window_options.offscreen) return GetFocus();
+  if (window_options.offscreen) {
+    return GetFocus();
+  }
   return reinterpret_cast<SetFocusFn>(original_set_focus)(window);
 }
 
 // The game centres and confines the cursor for mouse look; only while it is
 // the window in front, never while the user works elsewhere.
 BOOL WINAPI SetGameCursorPos(int x, int y) {
-  if (!GameWindowInFront()) return TRUE;
+  if (!GameWindowInFront()) {
+    return TRUE;
+  }
   return reinterpret_cast<SetCursorPosFn>(original_set_cursor_pos)(x, y);
 }
 
 BOOL WINAPI ClipGameCursor(const RECT* rect) {
-  if (rect != nullptr && !GameWindowInFront()) return TRUE;
+  if (rect != nullptr && !GameWindowInFront()) {
+    return TRUE;
+  }
   return reinterpret_cast<ClipCursorFn>(original_clip_cursor)(rect);
 }
 

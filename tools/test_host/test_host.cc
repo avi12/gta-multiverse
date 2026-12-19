@@ -170,8 +170,12 @@ bool SaveTarget(IDirect3DDevice9* device, IDirect3DTexture9* target,
     }
     copy->UnlockRect();
   }
-  if (copy != nullptr) copy->Release();
-  if (source != nullptr) source->Release();
+  if (copy != nullptr) {
+    copy->Release();
+  }
+  if (source != nullptr) {
+    source->Release();
+  }
   return saved;
 }
 
@@ -256,7 +260,9 @@ bool RunGuest(const Guest& guest, IDirect3DDevice9* device, HWND window,
     const int since_ready = ready_frame == 0 ? -1 : frame - ready_frame;
     const bool portal_view = since_ready >= 0 && since_ready < kPortalFrames;
     const bool walking = since_ready >= kPortalFrames;
-    if (since_ready > kPortalFrames + kWalkFrames) break;
+    if (since_ready > kPortalFrames + kWalkFrames) {
+      break;
+    }
     LookFromPlayer(player, portal_view, &camera);
     input.has_focus = 1;
     input.key_down['W'] = walking ? 1 : 0;

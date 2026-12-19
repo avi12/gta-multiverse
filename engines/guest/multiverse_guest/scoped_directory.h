@@ -18,7 +18,9 @@ class ScopedDirectory {
                SetCurrentDirectoryA(directory) != 0;
   }
   ~ScopedDirectory() {
-    if (restore_) SetCurrentDirectoryA(previous_);
+    if (restore_) {
+      SetCurrentDirectoryA(previous_);
+    }
   }
   ScopedDirectory(const ScopedDirectory&) = delete;
   ScopedDirectory& operator=(const ScopedDirectory&) = delete;

@@ -11,7 +11,9 @@ namespace {
 constexpr std::uint8_t kCallOpcode = 0xE8;
 constexpr std::size_t kBranchSize = 5;
 
-void* AsPointer(Address address) { return reinterpret_cast<void*>(address); }
+void* AsPointer(Address address) {
+  return reinterpret_cast<void*>(address);
+}
 
 }  // namespace
 

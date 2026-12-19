@@ -26,9 +26,13 @@ Value Read(std::uintptr_t address) {
 std::optional<CameraState> ActiveCamera() {
   const auto camera =
       Read<std::uintptr_t>(address::kTheCamera + kRwCameraInCamera);
-  if (camera == 0) return std::nullopt;
+  if (camera == 0) {
+    return std::nullopt;
+  }
   const auto frame = Read<std::uintptr_t>(camera + kFrameInRwCamera);
-  if (frame == 0) return std::nullopt;
+  if (frame == 0) {
+    return std::nullopt;
+  }
   return CameraState{Read<Vector3>(frame + kPositionInFrame),
                      Read<Vector3>(frame + kAtInFrame),
                      Read<Vector3>(frame + kUpInFrame),

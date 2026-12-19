@@ -44,7 +44,9 @@ void IntroSkip::Reset() {
 }
 
 const multiverse::InputFrame* IntroSkip::NextInput() {
-  if (finished_) return nullptr;
+  if (finished_) {
+    return nullptr;
+  }
   free_frames_ = PlayerIsFree() ? free_frames_ + 1 : 0;
   if (free_frames_ >= kFreeFramesNeeded) {
     finished_ = true;

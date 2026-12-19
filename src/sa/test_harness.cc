@@ -99,7 +99,9 @@ void LogFrameChain(const CONTEXT& context) {
     wchar_t where[MAX_PATH + 16];
     DescribeCodeAddress(return_address, where, std::size(where));
     core::Log("  frame %2d: %08X %ls", depth, return_address, where);
-    if (next <= frame) return;
+    if (next <= frame) {
+      return;
+    }
     frame = next;
   }
 }
@@ -114,7 +116,9 @@ void LogCppException(const EXCEPTION_RECORD& record) {
                          record.ExceptionInformation[kCppThrowInfoIndex]),
                      &module);
   wchar_t name[MAX_PATH] = L"?";
-  if (module != nullptr) GetModuleFileNameW(module, name, MAX_PATH);
+  if (module != nullptr) {
+    GetModuleFileNameW(module, name, MAX_PATH);
+  }
   const auto* object = reinterpret_cast<const std::exception*>(
       record.ExceptionInformation[kCppThrowObjectIndex]);
   const char* message = "?";
@@ -157,7 +161,7 @@ LONG CALLBACK LogAccessViolation(EXCEPTION_POINTERS* info) {
 }
 
 void Mute() {
-  void* engine = reinterpret_cast<void*>(address::kAudioEngine);
+  const void* engine = reinterpret_cast<void*>(address::kAudioEngine);
   reinterpret_cast<SetVolumeFn>(address::kSetEffectsMasterVolume)(engine,
                                                                   kMuted);
   reinterpret_cast<SetVolumeFn>(address::kSetMusicMasterVolume)(engine, kMuted);
@@ -167,7 +171,9 @@ void Mute() {
 void WriteBitmap(const std::filesystem::path& path, const D3DLOCKED_RECT& lock,
                  UINT width, UINT height) {
   std::FILE* file = _wfopen(path.c_str(), L"wb");
-  if (file == nullptr) return;
+  if (file == nullptr) {
+    return;
+  }
   const DWORD row_bytes = width * (kBitsPerPixel / 8);
   BITMAPINFOHEADER info = {};
   info.biSize = sizeof(info);
@@ -213,7 +219,9 @@ void CaptureBackBuffer(IDirect3DDevice9* device) {
       ++captures_taken;
     }
   }
-  if (copy != nullptr) copy->Release();
+  if (copy != nullptr) {
+    copy->Release();
+  }
   back_buffer->Release();
 }
 
@@ -245,14 +253,20 @@ HRESULT __stdcall PresentAndCapture(IDirect3DDevice9* device,
 // replaces the device or takes over the slot (WidescreenFix does).
 void KeepPresentHooked() {
   auto* device = *reinterpret_cast<IDirect3DDevice9**>(address::kD3D9Device);
-  if (device == nullptr) return;
+  if (device == nullptr) {
+    return;
+  }
   auto* vtable = *reinterpret_cast<core::Address**>(device);
   core::Address& slot = vtable[kPresentVtableSlot];
-  if (slot == reinterpret_cast<core::Address>(&PresentAndCapture)) return;
+  if (slot == reinterpret_cast<core::Address>(&PresentAndCapture)) {
+    return;
+  }
   core::ReplaceImport("IDirect3DDevice9::Present",
                       reinterpret_cast<core::Address>(&slot),
                       &PresentAndCapture, &original_present);
-  if (first_present != 0) return;
+  if (first_present != 0) {
+    return;
+  }
   first_present = original_present;
   first_present_tick = GetTickCount();
   next_capture_tick = GetTickCount() +
@@ -278,7 +292,9 @@ void LogLoadedPlugins() {
 }
 
 void HoldClock() {
-  if (harness.clock_hour < 0) return;
+  if (harness.clock_hour < 0) {
+    return;
+  }
   *reinterpret_cast<std::uint8_t*>(address::kClockHours) =
       static_cast<std::uint8_t>(harness.clock_hour);
   *reinterpret_cast<std::uint8_t*>(address::kClockMinutes) = 0;
@@ -287,16 +303,21 @@ void HoldClock() {
 // Puts the player on the ground at the vantage point, facing the view,
 // whenever something (the prologue skip, a fall) has moved them away.
 void HoldVantage() {
-  if (!harness.vantage || first_present == 0) return;
+  if (!harness.vantage || first_present == 0) {
+    return;
+  }
   const Vector3& spot = *harness.vantage;
   Vector3 goal = spot;
-  if (const auto ground = GroundHeight(spot))
+  if (const auto ground = GroundHeight(spot)) {
     goal.z = *ground + kStandingHeight;
+  }
   const Vector3 at = PlayerPosition();
   const float dx = at.x - goal.x;
   const float dy = at.y - goal.y;
   const float dz = at.z - goal.z;
-  if (dx * dx + dy * dy + dz * dz < kVantageSlack * kVantageSlack) return;
+  if (dx * dx + dy * dy + dz * dz < kVantageSlack * kVantageSlack) {
+    return;
+  }
   TeleportPlayer(goal);
   TurnPlayer(harness.vantage_heading * kRadiansPerDegree);
 }
@@ -305,7 +326,9 @@ void HoldVantage() {
 // the requested page, so a capture shows (and exercises) that page.
 void OpenMenuPage() {
   static int step = 0;
-  if (harness.menu_page < 0 || first_present == 0 || step > 1) return;
+  if (harness.menu_page < 0 || first_present == 0 || step > 1) {
+    return;
+  }
   if (step == 0 && GetTickCount() - first_present_tick >= kMenuOpenDelayMs) {
     *reinterpret_cast<bool*>(address::kMenuStartUpRequested) = true;
     step = 1;
@@ -324,7 +347,9 @@ void OpenMenuPage() {
 void LogHeartbeat() {
   ++frames_processed;
   const DWORD now = GetTickCount();
-  if (now < next_heartbeat_tick) return;
+  if (now < next_heartbeat_tick) {
+    return;
+  }
   if (next_heartbeat_tick != 0) {
     core::Log("test harness: heartbeat: %d frames processed, %d presented",
               frames_processed, frames_presented);

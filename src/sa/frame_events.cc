@@ -18,7 +18,9 @@ std::vector<FrameCallback>& Callbacks() {
 
 void __cdecl ProcessFrame() {
   reinterpret_cast<GameProcessFn>(original_game_process)();
-  for (FrameCallback callback : Callbacks()) callback();
+  for (FrameCallback callback : Callbacks()) {
+    callback();
+  }
 }
 
 }  // namespace

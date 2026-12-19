@@ -37,11 +37,15 @@ class GuestWorld {
   // before the host resets its device.
   void Stop();
 
-  bool running() const { return running_; }
+  [[nodiscard]] bool running() const {
+    return running_;
+  }
   // True once the guest's player is in control; `player` receives them.
   bool IsReady(multiverse::PlayerState* player) const;
   // The last rendered frame.
-  IDirect3DTexture9* target() const { return target_; }
+  [[nodiscard]] IDirect3DTexture9* target() const {
+    return target_;
+  }
 
  private:
   struct Exports {

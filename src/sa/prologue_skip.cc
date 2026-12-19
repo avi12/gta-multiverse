@@ -101,7 +101,9 @@ void MoveIntro1MarkerToPlayer() {
 }
 
 void FollowPlayerUntilIntro1() {
-  if (!intro1_pending) return;
+  if (!intro1_pending) {
+    return;
+  }
   MoveIntro1MarkerToPlayer();
 }
 
@@ -127,7 +129,9 @@ RunningScript* __cdecl StartMissionScript(std::uint8_t* mission) {
       reinterpret_cast<StartNewScriptFn>(original_start_new_script)(mission);
   core::Log("mission started: %.8s",
             reinterpret_cast<const char*>(mission + 3));
-  if (script == nullptr) return script;
+  if (script == nullptr) {
+    return script;
+  }
   if (Matches(mission, kIntroSignature)) {
     SkipIntro(*script, mission);
   } else if (Matches(mission, kIntro1Signature)) {

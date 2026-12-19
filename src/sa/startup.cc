@@ -28,9 +28,13 @@ std::vector<StartupCallback>& WindowCallbacks() {
 }
 
 void RunAll(const char* when, std::vector<StartupCallback>& callbacks) {
-  if (callbacks.empty()) return;
+  if (callbacks.empty()) {
+    return;
+  }
   core::Log("%s: running %zu start-up callbacks", when, callbacks.size());
-  for (StartupCallback callback : callbacks) callback();
+  for (StartupCallback callback : callbacks) {
+    callback();
+  }
   callbacks.clear();
 }
 
@@ -63,13 +67,17 @@ bool RunAfterPluginsLoaded(StartupCallback callback) {
     core::RedirectCall("WinMain", address::kWinMainCall, &WinMainAfterPlugins,
                        &original_win_main);
   }
-  if (!HookSelectDeviceStart()) return false;
+  if (!HookSelectDeviceStart()) {
+    return false;
+  }
   PluginsLoadedCallbacks().push_back(callback);
   return true;
 }
 
 bool RunOnceWindowExists(StartupCallback callback) {
-  if (!HookSelectDeviceStart()) return false;
+  if (!HookSelectDeviceStart()) {
+    return false;
+  }
   WindowCallbacks().push_back(callback);
   return true;
 }

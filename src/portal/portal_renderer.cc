@@ -66,7 +66,9 @@ void FillDoorway(IDirect3DDevice9* device, IDirect3DTexture9* guest_frame) {
 void DrawPortal(IDirect3DDevice9* device, const Portal& portal,
                 IDirect3DTexture9* guest_frame) {
   IDirect3DStateBlock9* state = nullptr;
-  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) return;
+  if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state))) {
+    return;
+  }
   device->Clear(0, nullptr, D3DCLEAR_STENCIL, 0, 1.0f, 0);
   device->SetVertexShader(nullptr);
   device->SetPixelShader(nullptr);

@@ -80,11 +80,15 @@ float SecondsSinceLastFrame(State& state) {
   return seconds < kMaxStepSeconds ? seconds : kMaxStepSeconds;
 }
 
-portal::Vector3 ToPortal(const sa::Vector3& v) { return {v.x, v.y, v.z}; }
+portal::Vector3 ToPortal(const sa::Vector3& v) {
+  return {v.x, v.y, v.z};
+}
 
 std::optional<portal::View> HostView() {
   const auto camera = sa::ActiveCamera();
-  if (!camera) return std::nullopt;
+  if (!camera) {
+    return std::nullopt;
+  }
   return portal::View{ToPortal(camera->position), ToPortal(camera->forward),
                       ToPortal(camera->up), camera->tan_half_vertical_fov};
 }
@@ -135,8 +139,12 @@ void OnFrame() {
   }
   TrackPlayer(state);
   const bool settled = state.settled_frames >= kSettleFrames;
-  if (!state.booted && settled) Boot(state);
-  if (!state.guest.running()) return;
+  if (!state.booted && settled) {
+    Boot(state);
+  }
+  if (!state.guest.running()) {
+    return;
+  }
 
   multiverse::CameraOverride camera = {};
   multiverse::PlayerState player = {};
@@ -145,8 +153,12 @@ void OnFrame() {
     return;
   }
   const auto view = HostView();
-  if (!view) return;
-  if (!state.door && settled) PlaceDoor(state, *view, player);
+  if (!view) {
+    return;
+  }
+  if (!state.door && settled) {
+    PlaceDoor(state, *view, player);
+  }
   if (!state.door || !portal::IsInFront(*state.door, *view) ||
       portal::Distance(*state.door, *view) > kActiveDistance) {
     return;

@@ -14,6 +14,8 @@ std::filesystem::path GameDirectory() {
       .parent_path();
 }
 
-std::filesystem::path PluginDirectory() { return GameDirectory() / "scripts"; }
+std::filesystem::path PluginDirectory() {
+  return GameDirectory() / "scripts";
+}
 
 }  // namespace multiverse::core

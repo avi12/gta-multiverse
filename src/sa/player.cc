@@ -34,14 +34,18 @@ Vector3 PlayerPosition() {
 
 float PlayerHeading() {
   const auto* player = static_cast<const char*>(LocalPlayer());
-  if (player == nullptr) return 0.0f;
+  if (player == nullptr) {
+    return 0.0f;
+  }
   return *reinterpret_cast<const float*>(player +
                                          address::kPedHeadingCurrentOffset);
 }
 
 bool TeleportPlayer(const Vector3& position) {
   void* player = LocalPlayer();
-  if (player == nullptr) return false;
+  if (player == nullptr) {
+    return false;
+  }
   auto* vtable = *reinterpret_cast<TeleportFn**>(player);
   vtable[address::kEntityTeleportVtableSlot](player, position, false);
   return true;
@@ -49,7 +53,9 @@ bool TeleportPlayer(const Vector3& position) {
 
 bool TurnPlayer(float radians) {
   auto* player = static_cast<std::uint8_t*>(LocalPlayer());
-  if (player == nullptr) return false;
+  if (player == nullptr) {
+    return false;
+  }
   reinterpret_cast<SetHeadingFn>(address::kPlaceableSetHeading)(player,
                                                                 radians);
   *reinterpret_cast<float*>(player + address::kPedHeadingCurrentOffset) =
@@ -65,7 +71,9 @@ std::optional<float> GroundHeight(const Vector3& position) {
   const float height =
       reinterpret_cast<FindGroundZFn>(address::kFindGroundZFor3DCoord)(
           position.x, position.y, position.z, &found, nullptr);
-  if (!found) return std::nullopt;
+  if (!found) {
+    return std::nullopt;
+  }
   return height;
 }
 

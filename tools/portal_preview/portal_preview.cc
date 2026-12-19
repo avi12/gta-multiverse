@@ -144,8 +144,12 @@ bool SaveBackBuffer(IDirect3DDevice9* device, const std::filesystem::path& to) {
     }
     copy->UnlockRect();
   }
-  if (copy != nullptr) copy->Release();
-  if (back != nullptr) back->Release();
+  if (copy != nullptr) {
+    copy->Release();
+  }
+  if (back != nullptr) {
+    back->Release();
+  }
   return saved;
 }
 
@@ -185,7 +189,9 @@ int Run(const std::filesystem::path& engine,
   multiverse::CameraOverride idle = {};
   int frame = 0;
   while (guest.running() && !guest.IsReady(&player)) {
-    if (++frame > kMaxIntroFrames) break;
+    if (++frame > kMaxIntroFrames) {
+      break;
+    }
     guest.Step(kStepSeconds, idle, 0.0f);
   }
   if (!guest.IsReady(&player)) {

@@ -18,7 +18,9 @@ void SetFrameCap() {
   int fps = requested_fps;
   if (fps == kMonitorRefreshRate) {
     fps = core::PrimaryMonitor().refresh_hz;
-    if (fps == 0) fps = kFallbackFps;
+    if (fps == 0) {
+      fps = kFallbackFps;
+    }
   }
   *reinterpret_cast<int*>(address::kRsGlobalMaxFps) = fps;
   core::Log("frame limiter: %d fps", fps);

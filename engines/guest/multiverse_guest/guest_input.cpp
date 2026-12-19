@@ -102,7 +102,9 @@ void ApplyInputFrame(const multiverse::InputFrame* input) {
     }
   }
   state.has_frame = focused;
-  if (focused) state.frame = *input;
+  if (focused) {
+    state.frame = *input;
+  }
 }
 
 void ResetInput() {
@@ -115,7 +117,9 @@ void ResetInput() {
 // Called by CPad::UpdateMouse in place of DirectInput.
 bool MultiverseGuestReadMouse(DIMOUSESTATE2* mouse) {
   const multiverse_guest::InputState& state = multiverse_guest::State();
-  if (!state.has_frame) return false;
+  if (!state.has_frame) {
+    return false;
+  }
   std::memset(mouse, 0, sizeof(*mouse));
   mouse->lX = state.frame.mouse_dx;
   mouse->lY = state.frame.mouse_dy;

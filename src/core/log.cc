@@ -23,14 +23,18 @@ std::FILE*& LogFile() {
 
 void InitLog(const std::filesystem::path& path) {
   std::scoped_lock lock(LogMutex());
-  if (LogFile() != nullptr) std::fclose(LogFile());
+  if (LogFile() != nullptr) {
+    std::fclose(LogFile());
+  }
   LogFile() = _wfopen(path.c_str(), L"w");
 }
 
 void Log(const char* format, ...) {
   std::scoped_lock lock(LogMutex());
   std::FILE* file = LogFile();
-  if (file == nullptr) return;
+  if (file == nullptr) {
+    return;
+  }
   SYSTEMTIME now;
   GetLocalTime(&now);
   std::fprintf(file, "[%02u:%02u:%02u.%03u] ", now.wHour, now.wMinute,

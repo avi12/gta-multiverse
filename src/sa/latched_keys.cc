@@ -21,7 +21,9 @@ void ClearOnTriggerEdge() {
   const bool down = (GetKeyState(trigger_key) & kKeyDown) != 0;
   if (down && !trigger_was_down) {
     // The result is the stale press being consumed; drop it.
-    for (const int key : cleared_keys) GetAsyncKeyState(key);
+    for (const int key : cleared_keys) {
+      GetAsyncKeyState(key);
+    }
     core::Log("latched keys: cleared %zu keys on key 0x%02X",
               cleared_keys.size(), trigger_key);
   }

@@ -58,7 +58,9 @@ char** __cdecl MenuVideoModeList() {
   static std::vector<char*> shown;
   static char windowed_name[kVideoModeNameSize];
   char** names = reinterpret_cast<VideoModeListFn>(original_video_mode_list)();
-  if (names == nullptr) return names;
+  if (names == nullptr) {
+    return names;
+  }
   const int count =
       reinterpret_cast<NumVideoModesFn>(address::kRwEngineGetNumVideoModes)();
   shown.assign(names, names + count);
@@ -85,7 +87,9 @@ bool NameWindowedModeInMenu() {
 // Input only counts while the game window really is the foreground window,
 // so typing in other windows never reaches the game.
 bool __cdecl IsGameForeground() {
-  if (*reinterpret_cast<int*>(address::kForegroundApp) == 0) return false;
+  if (*reinterpret_cast<int*>(address::kForegroundApp) == 0) {
+    return false;
+  }
   DWORD owner = 0;
   GetWindowThreadProcessId(GetForegroundWindow(), &owner);
   return owner == GetCurrentProcessId();
