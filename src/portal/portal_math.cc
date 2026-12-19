@@ -6,6 +6,10 @@
 namespace multiverse::portal {
 namespace {
 
+// Beyond these in one frame the camera has cut rather than moved.
+constexpr float kCutMetres = 5.0f;
+constexpr float kCutCosine = 0.8f;
+
 constexpr float kDegreesPerRadian = 57.29577951f;
 // The guests describe their field of view as the horizontal one of a 4:3
 // screen and widen it themselves.
@@ -118,6 +122,27 @@ bool IsInFront(const Portal& portal, const View& view) {
 float Distance(const Portal& portal, const View& view) {
   const Vector3 offset = Subtract(view.position, portal.host.floor);
   return std::hypot(offset.x, offset.y);
+}
+
+View Ahead(const View& before, const View& now, float frames) {
+  const Vector3 moved = Subtract(now.position, before.position);
+  const bool is_cut = Dot(moved, moved) > kCutMetres * kCutMetres ||
+                      Dot(before.forward, now.forward) < kCutCosine;
+  if (is_cut) {
+    return now;
+  }
+  const auto carried = [frames](const Vector3& from, const Vector3& to) {
+    return Vector3{to.x + (to.x - from.x) * frames,
+                   to.y + (to.y - from.y) * frames,
+                   to.z + (to.z - from.z) * frames};
+  };
+  const auto unit = [](const Vector3& vector) {
+    const float length = std::sqrt(Dot(vector, vector));
+    return Vector3{vector.x / length, vector.y / length, vector.z / length};
+  };
+  return {carried(before.position, now.position),
+          unit(carried(before.forward, now.forward)),
+          unit(carried(before.up, now.up)), now.tan_half_vertical_fov};
 }
 
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view) {

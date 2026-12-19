@@ -59,6 +59,10 @@ multiverse::PlayerState ToGuest(const Portal& portal,
 multiverse::PlayerState ToHost(const Portal& portal,
                                const multiverse::PlayerState& guest);
 
+// Where a camera going from `before` to `now` in one frame will be `frames`
+// later. A cut (a jump or a sharp turn) is not carried on.
+View Ahead(const View& before, const View& now, float frames);
+
 // The guest camera that shows what `view` would see through the doorway.
 multiverse::CameraOverride GuestCamera(const Portal& portal, const View& view);
 

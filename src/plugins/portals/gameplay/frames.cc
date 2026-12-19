@@ -23,6 +23,9 @@
 namespace multiverse::portals {
 namespace {
 
+// Frames between asking San Andreas for a picture and a guest showing it.
+constexpr float kHostPictureLag = 2.0f;
+
 using portal::Vector3;
 
 // Frames CJ must have stayed put before the doorways appear, so that happens
@@ -201,7 +204,7 @@ core::View SeenFrom(const portal::Portal& link, const core::View& camera) {
 
 // Fills the picture of each doorway the player of `current` can see.
 void DrawOtherWorlds(Session& session, World& current, float seconds,
-                     const core::View& view) {
+                     const core::View& view, const core::View& before) {
   for (std::size_t i_place = 0; i_place < PlaceCount(session); ++i_place) {
     const bool is_here = i_place == session.inside;
     const bool is_skipped = is_here || !IsOpen(session, i_place);
@@ -219,13 +222,16 @@ void DrawOtherWorlds(Session& session, World& current, float seconds,
                                    other->guest.Target(), view);
       continue;
     }
-    // San Andreas draws after this; its picture is taken then.
-    const Vector3 eye = {camera.position[0], camera.position[1],
-                         camera.position[2]};
+    // San Andreas draws after this, and its picture is shown a frame later
+    // still, so its camera is aimed where the player's will be by then.
+    const multiverse::CameraOverride ahead =
+        portal::GuestCamera(link, portal::Ahead(before, view, kHostPictureLag));
+    const Vector3 eye = {ahead.position[0], ahead.position[1],
+                         ahead.position[2]};
     // What stands before the doorway would otherwise show inside it.
     sa::HoldCamera(eye,
-                   {eye.x + camera.forward[0], eye.y + camera.forward[1],
-                    eye.z + camera.forward[2]},
+                   {eye.x + ahead.forward[0], eye.y + ahead.forward[1],
+                    eye.z + ahead.forward[2]},
                    camera.near_clip);
     session.hubs[kHostPlace].is_shown = true;
   }
@@ -291,12 +297,14 @@ void PlayInGuest(Session& session, World& current, float seconds) {
   const Vector3 position = PositionOf(player);
   session.last_position = position;
   const core::View view = ViewOf(session, player);
+  const core::View before_view = session.last_guest_view.value_or(view);
+  session.last_guest_view = view;
   if (IsHotkeyPressed(session)) {
     PlaceAhead(session, position, view.forward);
     return;
   }
   if (!HasLeftGuest(session, player, before)) {
-    DrawOtherWorlds(session, current, seconds, view);
+    DrawOtherWorlds(session, current, seconds, view, before_view);
   }
 }
 
