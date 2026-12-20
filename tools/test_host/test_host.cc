@@ -31,6 +31,8 @@ constexpr int kSaveEvery = 500;
 // After the intro: look through a portal from the player's eyes, then walk.
 constexpr int kPortalFrames = 120;
 constexpr int kWalkFrames = 120;
+// Frames after the player is ready at which the device is reset under them.
+constexpr int kResetAfter = kPortalFrames + (kWalkFrames / 2);
 constexpr float kEyeHeight = 1.0f;
 constexpr int kSecondRunFrames = 120;
 constexpr float kStepSeconds = 1.0f / 30.0f;
@@ -40,6 +42,8 @@ struct Guest {
   decltype(&::MultiverseEngineInit) init;
   decltype(&::MultiverseEngineStep) step;
   decltype(&::MultiverseEngineIsReady) is_ready;
+  decltype(&::MultiverseEngineOnLostDevice) on_lost_device;
+  decltype(&::MultiverseEngineOnResetDevice) on_reset_device;
   decltype(&::MultiverseEngineShutdown) shutdown;
 };
 
@@ -62,7 +66,7 @@ HWND CreateHiddenWindow() {
   return window;
 }
 
-IDirect3DDevice9* CreateDevice(IDirect3D9* d3d9, HWND window) {
+D3DPRESENT_PARAMETERS PresentParameters(HWND window) {
   D3DPRESENT_PARAMETERS present = {.SwapEffect = D3DSWAPEFFECT_DISCARD};
   present.BackBufferWidth = kWidth;
   present.BackBufferHeight = kHeight;
@@ -73,6 +77,11 @@ IDirect3DDevice9* CreateDevice(IDirect3D9* d3d9, HWND window) {
   present.EnableAutoDepthStencil = TRUE;
   present.AutoDepthStencilFormat = D3DFMT_D24S8;
   present.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+  return present;
+}
+
+IDirect3DDevice9* CreateDevice(IDirect3D9* d3d9, HWND window) {
+  D3DPRESENT_PARAMETERS present = PresentParameters(window);
   IDirect3DDevice9* device = nullptr;
   const HRESULT result = d3d9->CreateDevice(
       D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
@@ -151,17 +160,56 @@ void LookFromPlayer(const multiverse::PlayerState& player, bool is_enabled,
   camera->fov_degrees = kCameraFov;
 }
 
+// The surfaces a guest draws into.
+bool CreateGuestTargets(IDirect3DDevice9* device,
+                        multiverse::InitParams& init) {
+  return SUCCEEDED(device->CreateTexture(
+             kWidth, kHeight, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
+             D3DPOOL_DEFAULT, &init.target, nullptr)) &&
+         SUCCEEDED(device->CreateDepthStencilSurface(
+             kWidth, kHeight, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE,
+             &init.depth, nullptr));
+}
+
 // What every guest run shares.
 struct Run {
   const Guest& guest;
   IDirect3DDevice9* device;
-  const multiverse::InitParams& init;
+  multiverse::InitParams& init;
 };
+
+// Resets the device under a running guest, as a game does after losing it. It
+// only succeeds if the guest let go of everything it must.
+bool ResetDevice(const Run& run) {
+  run.guest.on_lost_device();
+  run.init.target->Release();
+  run.init.depth->Release();
+  Targets().color->Release();
+  Targets().depth->Release();
+  D3DPRESENT_PARAMETERS present = PresentParameters(run.init.window);
+  const HRESULT reset = run.device->Reset(&present);
+  if (FAILED(reset)) {
+    std::printf("device reset failed hr=%08lx\n", reset);
+    return false;
+  }
+  CaptureHostTargets(run.device);
+  if (!CreateGuestTargets(run.device, run.init)) {
+    return false;
+  }
+  run.guest.on_reset_device(run.init.target, run.init.depth, kWidth, kHeight);
+  RestoreHostTargets(run.device);
+  std::printf("device reset ok\n");
+  return true;
+}
 
 void PrintReady(int frame, const multiverse::PlayerState& player) {
   std::printf("ready frame=%d at %.2f %.2f %.2f heading %.3f\n", frame,
               player.position[0], player.position[1], player.position[2],
               player.heading);
+}
+
+bool ResetWhenDue(const Run& run, int since_ready) {
+  return since_ready != kResetAfter || ResetDevice(run);
 }
 
 bool StepGuest(const Run& run, const multiverse::InputFrame& input,
@@ -211,6 +259,9 @@ bool RunGuest(const Run& run, int frames, const std::string& prefix) {
     if (is_walk_over) {
       break;
     }
+    if (!ResetWhenDue(run, since_ready)) {
+      return false;
+    }
     LookFromPlayer(player, is_portal_view, &camera);
     input.has_focus = 1;
     input.key_down['W'] = is_walking ? 1 : 0;
@@ -249,6 +300,10 @@ bool LoadGuest(const char* path, Guest& guest) {
       !FindExport(module, "MultiverseEngineInit", guest.init) ||
       !FindExport(module, "MultiverseEngineStep", guest.step) ||
       !FindExport(module, "MultiverseEngineIsReady", guest.is_ready) ||
+      !FindExport(module, "MultiverseEngineOnLostDevice",
+                  guest.on_lost_device) ||
+      !FindExport(module, "MultiverseEngineOnResetDevice",
+                  guest.on_reset_device) ||
       !FindExport(module, "MultiverseEngineShutdown", guest.shutdown);
   if (is_missing_exports) {
     std::printf("missing exports\n");
@@ -281,13 +336,6 @@ int Main(int argc, char** argv) {
     return 1;
   }
   CaptureHostTargets(device);
-  IDirect3DTexture9* target = nullptr;
-  IDirect3DSurface9* depth = nullptr;
-  device->CreateTexture(kWidth, kHeight, 1, D3DUSAGE_RENDERTARGET,
-                        D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &target, nullptr);
-  device->CreateDepthStencilSurface(kWidth, kHeight, D3DFMT_D24S8,
-                                    D3DMULTISAMPLE_NONE, 0, TRUE, &depth,
-                                    nullptr);
   const std::string log_path = output_directory + "\\guest.log";
   multiverse::InitParams init = {};
   init.api_version = multiverse::kEngineApiVersion;
@@ -295,11 +343,13 @@ int Main(int argc, char** argv) {
   init.device = device;
   init.game_directory = argv[2];
   init.log_path = log_path.c_str();
-  init.target = target;
-  init.depth = depth;
   init.width = kWidth;
   init.height = kHeight;
   init.streaming_budget_mb = 64;
+  if (!CreateGuestTargets(device, init)) {
+    std::printf("no guest targets\n");
+    return 1;
+  }
 
   const Run run = {guest, device, init};
   const bool is_first_passed =
@@ -307,8 +357,8 @@ int Main(int argc, char** argv) {
   const bool is_second_passed =
       is_first_passed &&
       RunGuest(run, kSecondRunFrames, output_directory + "\\run2-");
-  target->Release();
-  depth->Release();
+  init.target->Release();
+  init.depth->Release();
   Targets().color->Release();
   Targets().depth->Release();
   device->Release();

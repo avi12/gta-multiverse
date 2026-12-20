@@ -78,11 +78,19 @@ void MultiverseGameplayFrame(void* state) {
   if (is_device_lost) {
     session.bridge.ReleaseDevice();
   }
+  for (const auto& world : session.worlds) {
+    if (is_device_lost) {
+      world->guest.LoseDevice();
+    } else {
+      world->guest.RestoreDevice();
+    }
+  }
   const bool is_outside_game =
       Device() == nullptr || *multiverse::core::FromAddress<const int*>(
                                  multiverse::sa::address::kGameState) !=
                                  multiverse::sa::address::kGameStateInGame;
-  if (is_outside_game) {
+  const bool is_skipped = is_outside_game || is_device_lost;
+  if (is_skipped) {
     return;
   }
   multiverse::sa::GuardEscape(

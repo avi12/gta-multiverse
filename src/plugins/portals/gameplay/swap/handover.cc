@@ -17,7 +17,7 @@ namespace {
 
 constexpr wchar_t kProperty[] = L"multiverse.handover";
 // Bump on any change to Handover or GuestWorld::Live.
-constexpr std::uint32_t kHandoverVersion = 2;
+constexpr std::uint32_t kHandoverVersion = 3;
 constexpr std::size_t kGuests = kMaxPlaces - 1;
 
 struct Note {

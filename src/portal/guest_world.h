@@ -39,6 +39,8 @@ class GuestWorld {
     decltype(&::MultiverseEngineIsReady) is_ready;
     decltype(&::MultiverseEnginePlacePlayer) place_player;
     decltype(&::MultiverseEngineGroundHeight) ground_height;
+    decltype(&::MultiverseEngineOnLostDevice) on_lost_device;
+    decltype(&::MultiverseEngineOnResetDevice) on_reset_device;
     decltype(&::MultiverseEngineShutdown) shutdown;
   };
 
@@ -81,6 +83,11 @@ class GuestWorld {
 
   // The guest's ground under `point`, searching downwards from it.
   std::optional<float> GroundHeight(const Vector3& point);
+
+  // Lets go of everything that would make a device reset fail, and takes it
+  // up again once the device is back. Both may be called again and again.
+  void LoseDevice();
+  void RestoreDevice();
 
   // Shuts the guest down and releases every device resource, as required
   // before the host resets its device.

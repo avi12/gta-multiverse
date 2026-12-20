@@ -85,6 +85,8 @@ bool GuestWorld::LoadEngine(const std::filesystem::path& engine) {
       !find("MultiverseEngineIsReady", exports_.is_ready) ||
       !find("MultiverseEnginePlacePlayer", exports_.place_player) ||
       !find("MultiverseEngineGroundHeight", exports_.ground_height) ||
+      !find("MultiverseEngineOnLostDevice", exports_.on_lost_device) ||
+      !find("MultiverseEngineOnResetDevice", exports_.on_reset_device) ||
       !find("MultiverseEngineShutdown", exports_.shutdown);
   if (is_missing_exports) {
     core::Log("guest: %ls lacks the engine exports", engine.c_str());
@@ -183,7 +185,8 @@ void GuestWorld::Step(float dt_seconds,
                       const multiverse::CameraOverride& camera,
                       float audio_gain, const multiverse::InputFrame* input,
                       std::span<const Anchor> doors) {
-  if (!is_running_) {
+  const bool is_stopped = !is_running_ || target_ == nullptr;
+  if (is_stopped) {
     return;
   }
   multiverse::StepParams step = {};
@@ -248,7 +251,7 @@ void GuestWorld::CopyPicture(std::size_t slot, IDirect3DSurface9* source,
                              const View& view) {
   IDirect3DSurface9* picture = nullptr;
   const bool has_surface =
-      slot < pictures_.size() &&
+      slot < pictures_.size() && pictures_[slot] != nullptr &&
       SUCCEEDED(pictures_[slot]->GetSurfaceLevel(0, &picture));
   if (has_surface) {
     const bool is_copied = SUCCEEDED(
@@ -314,6 +317,39 @@ void GuestWorld::Adopt(const Live& live) {
 
 bool GuestWorld::IsReady(multiverse::PlayerState* player) const {
   return is_running_ && exports_.is_ready(player);
+}
+
+void GuestWorld::LoseDevice() {
+  const bool is_holding = target_ != nullptr;
+  if (!is_holding) {
+    return;
+  }
+  if (is_running_) {
+    const ScopedHostState host(device_, host_state_);
+    is_running_ = Guarded([&] {
+      exports_.on_lost_device();
+      return true;
+    });
+  }
+  ReleaseResources();
+}
+
+void GuestWorld::RestoreDevice() {
+  const bool is_waiting = is_running_ && target_ == nullptr;
+  if (!is_waiting) {
+    return;
+  }
+  if (!CreateResources()) {
+    ReleaseResources();  // Tried again on the next frame.
+    return;
+  }
+  const ScopedHostState host(device_, host_state_);
+  is_running_ = Guarded([&] {
+    exports_.on_reset_device(target_, depth_, width_, height_);
+    return true;
+  });
+  core::Log("guest: %s after a device reset",
+            is_running_ ? "restored" : "failed to restore");
 }
 
 void GuestWorld::Stop() {

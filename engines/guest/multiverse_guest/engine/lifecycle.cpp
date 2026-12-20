@@ -102,18 +102,32 @@ MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice() {
     return;
   }
   rw::d3d::releaseExternalVideoMemory();
+  // The old target would keep the device from resetting.
+  multiverse_guest::EngineState& state = multiverse_guest::State();
+  if (state.color) {
+    state.color->Release();
+    state.color = nullptr;
+  }
+  state.depth = nullptr;
 }
 
-MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,
-                                                         uint32_t height) {
+MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(
+    IDirect3DTexture9* target, IDirect3DSurface9* depth, uint32_t width,
+    uint32_t height) {
   multiverse_guest::EngineState& state = multiverse_guest::State();
-  if (!state.is_running) {
+  const bool is_rejected = !state.is_running || target == nullptr;
+  if (is_rejected) {
     return;
   }
   const bool is_resized = width != state.width || height != state.height;
   if (is_resized) {
     multiverse_guest::Log("Reset: size change %ux%u ignored", width, height);
   }
+  if (FAILED(target->GetSurfaceLevel(0, &state.color))) {
+    multiverse_guest::Log("Reset: target has no surface");
+    return;
+  }
+  state.depth = depth;
   multiverse_guest::BindTarget();
   rw::d3d::restoreExternalVideoMemory();
 }

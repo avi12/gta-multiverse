@@ -23,7 +23,7 @@
 namespace multiverse {
 
 // Bumped on every incompatible change to the structs or functions below.
-constexpr uint32_t kEngineApiVersion = 10;
+constexpr uint32_t kEngineApiVersion = 11;
 
 // Guests take a field of view as the horizontal angle of a screen this shape.
 constexpr float kGuestReferenceAspect = 4.0f / 3.0f;
@@ -155,10 +155,13 @@ MULTIVERSE_ENGINE_API void MultiverseEnginePlacePlayer(
 MULTIVERSE_ENGINE_API bool MultiverseEngineGroundHeight(const float* point,
                                                         float* height);
 
-// Called before and after the host resets the device.
+// Called before and after the host resets the device. In between the guest
+// holds nothing that would make the reset fail and is not stepped; afterwards
+// it draws into the new `target` and `depth`, of Init's size.
 MULTIVERSE_ENGINE_API void MultiverseEngineOnLostDevice();
-MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(uint32_t width,
-                                                         uint32_t height);
+MULTIVERSE_ENGINE_API void MultiverseEngineOnResetDevice(
+    IDirect3DTexture9* target, IDirect3DSurface9* depth, uint32_t width,
+    uint32_t height);
 
 MULTIVERSE_ENGINE_API void MultiverseEngineShutdown();
 
