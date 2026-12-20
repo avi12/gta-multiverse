@@ -1,0 +1,13 @@
+gta-multiverse
+Copyright 2026 Avi
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The license covers this project's own code only. The lines of other projects
+quoted by engines/patches/, the sources engines/setup.ts fetches (re3, reVC,
+librw), OpenAL Soft, DSOAL, third_party/plugin-sdk and Script Hook V each stay
+under their owners' terms.
+
+Grand Theft Auto is a trademark of Take-Two Interactive Software. This project
+is not affiliated with or endorsed by Rockstar Games or Take-Two, and ships no
+game files.
